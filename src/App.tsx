@@ -1,0 +1,60 @@
+import { Routes, Route, Navigate } from "react-router-dom";
+import Home from "@/pages/Home";
+import ComputePowerModule from "@/pages/ComputePowerModule";
+import ResourceMonitoringModule from "@/pages/ResourceMonitoringModule";
+import BusinessManagementModule from "@/pages/BusinessManagementModule";
+import Login from "@/pages/Login";
+import { useState } from "react";
+import { AuthContext, User } from '@/contexts/authContext';
+
+export default function App() {
+  const [user, setUser] = useState<User | null>(null);
+
+  const login = (userData: User) => {
+    setUser(userData);
+  };
+
+  const logout = () => {
+    setUser(null);
+  };
+
+  const isAuthenticated = !!user;
+
+  // 保护路由组件
+  const ProtectedRoute = ({ children }: { children: JSX.Element }) => {
+    if (!isAuthenticated) {
+      return <Navigate to="/login" replace />;
+    }
+    return children;
+  };
+
+  return (
+    <AuthContext.Provider
+      value={{ isAuthenticated, user, login, logout }}
+    >
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/" element={
+          <ProtectedRoute>
+            <Home />
+          </ProtectedRoute>
+        } />
+        <Route path="/compute-power" element={
+          <ProtectedRoute>
+            <ComputePowerModule />
+          </ProtectedRoute>
+        } />
+        <Route path="/resource-monitoring" element={
+          <ProtectedRoute>
+            <ResourceMonitoringModule />
+          </ProtectedRoute>
+        } />
+        <Route path="/business-management" element={
+          <ProtectedRoute>
+            <BusinessManagementModule />
+          </ProtectedRoute>
+        } />
+      </Routes>
+    </AuthContext.Provider>
+  );
+}
