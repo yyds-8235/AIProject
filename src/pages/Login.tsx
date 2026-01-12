@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import '@/style/Login.css';
 
 export default function Login() {
-    const [isLogin, setIsLogin] = useState(true);
+
     const [role, setRole] = useState<'admin' | 'user'>('user');
     const [formData, setFormData] = useState({
         account: '',
@@ -30,7 +30,7 @@ export default function Login() {
         };
 
         login(user);
-        toast.success(`${isLogin ? '登录' : '注册'}成功`, {
+        toast.success('登录成功', {
             description: `欢迎回来，${role === 'admin' ? '管理员' : '用户'} ${formData.account}`
         });
         navigate('/');
@@ -52,7 +52,7 @@ export default function Login() {
                             <Shield className="login-header-icon" />
                         </div>
                         <h2 className="login-header-title">
-                            {isLogin ? '欢迎登录' : '创建账号'}
+                            欢迎登录
                         </h2>
                         <p className="login-header-subtitle">
                             智能云管理平台
@@ -120,22 +120,12 @@ export default function Login() {
                             type="submit"
                             className="login-submit-btn"
                         >
-                            {isLogin ? '立即登录' : '立即注册'}
+                            立即登录
                             <ArrowRight className="ml-2 w-4 h-4" />
                         </button>
                     </form>
 
-                    <div className="login-footer">
-                        <p className="login-footer-text">
-                            {isLogin ? '还没有账号？' : '已有账号？'}
-                            <button
-                                onClick={() => setIsLogin(!isLogin)}
-                                className="login-footer-link"
-                            >
-                                {isLogin ? '去注册' : '去登录'}
-                            </button>
-                        </p>
-                    </div>
+
                 </div>
             </div>
         </div>

@@ -4,6 +4,7 @@ import ComputePowerModule from "@/pages/ComputePowerModule";
 import ResourceMonitoringModule from "@/pages/ResourceMonitoringModule";
 import BusinessManagementModule from "@/pages/BusinessManagementModule";
 import Login from "@/pages/Login";
+import ComputeServicesModule from "@/pages/ComputeServicesModule";
 import { useState } from "react";
 import { AuthContext, User } from '@/contexts/authContext';
 
@@ -52,6 +53,11 @@ export default function App() {
         <Route path="/business-management" element={
           <ProtectedRoute>
             <BusinessManagementModule />
+          </ProtectedRoute>
+        } />
+        <Route path="/compute-services" element={
+          <ProtectedRoute>
+            <ComputeServicesModule />
           </ProtectedRoute>
         } />
       </Routes>

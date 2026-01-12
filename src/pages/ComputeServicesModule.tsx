@@ -1,0 +1,646 @@
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useTheme } from '@/hooks/useTheme';
+import { useAuth } from '@/contexts/authContext';
+import {
+    Server, Menu, Moon, Sun, LogOut, BarChart2, Cpu, Database, Zap,
+    Activity, Layers, DollarSign, Clock, Shield, Trash2, Plus, Box,
+    AlertTriangle, CheckCircle, Search, RefreshCw, Eye, X
+} from 'lucide-react';
+import '@/style/Layout.css';
+import '@/style/ComputeServicesModule.css';
+
+// 模拟镜像数据
+// 模拟镜像数据
+const imageList = [
+    { id: 1, name: 'pytorch-training-v1.2', tag: 'v1.2', size: '4.2GB', created: '2025-12-20', status: 'unscanned', targetStatus: 'safe', vulnerabilities: 0, expiryDays: 15, expiryHours: 4, timerActive: true },
+    { id: 2, name: 'tensorflow-inference-v2.0', tag: 'v2.0', size: '3.8GB', created: '2025-12-22', status: 'unscanned', targetStatus: 'safe', vulnerabilities: 0, expiryDays: 7, expiryHours: 12, timerActive: true },
+    { id: 3, name: 'custom-algo-beta', tag: 'beta-0.9', size: '5.1GB', created: '2025-12-28', status: 'unscanned', targetStatus: 'risk', vulnerabilities: 3, expiryDays: 30, expiryHours: 0, timerActive: false },
+    { id: 4, name: 'redundant-test-img', tag: 'test-001', size: '2.5GB', created: '2025-11-15', status: 'unscanned', targetStatus: 'warning', vulnerabilities: 1, expiryDays: 65, expiryHours: 0, timerActive: true },
+];
+
+export default function ComputeServicesModule() {
+    const { theme, toggleTheme } = useTheme();
+    const [sidebarOpen, setSidebarOpen] = useState(true);
+    const { user, logout } = useAuth();
+    const navigate = useNavigate();
+
+    const handleLogout = () => {
+        logout();
+        navigate('/login');
+    };
+
+    const displayRole = user?.role === 'admin' ? '系统管理员' : '普通用户';
+    const displayName = user?.account || '未登录';
+
+    // State for images
+    const [images, setImages] = useState(imageList);
+    const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+    const [newImage, setNewImage] = useState({
+        name: '',
+        tag: 'v1.0',
+        size: '0MB',
+        description: '',
+        baseImage: 'ubuntu:22.04',
+        sourceType: 'git',
+        sourceUrl: '',
+        buildArgs: '',
+        autoScan: true,
+        fileName: '',
+        fileSize: ''
+    });
+    const [isCreating, setIsCreating] = useState(false);
+
+    const getStatusBadge = (status: string) => {
+        switch (status) {
+            case 'safe': return <span className="computeservices-status-badge status-safe flex items-center"><CheckCircle className="w-3 h-3 mr-1" />安全</span>;
+            case 'risk': return <span className="computeservices-status-badge status-risk flex items-center"><AlertTriangle className="w-3 h-3 mr-1" />高风险</span>;
+            case 'warning': return <span className="computeservices-status-badge status-warning flex items-center"><Activity className="w-3 h-3 mr-1" />低风险</span>;
+            case 'unscanned': return <span className="text-gray-400 flex items-center text-sm"><Shield className="w-3 h-3 mr-1" />未扫描</span>;
+            case 'scanning': return <span className="text-blue-500 flex items-center text-sm"><RefreshCw className="w-3 h-3 mr-1 animate-spin" />扫描中...</span>;
+            case 'resolving': return <span className="text-amber-500 flex items-center text-sm"><RefreshCw className="w-3 h-3 mr-1 animate-spin" />处理中...</span>;
+            default: return null;
+        }
+    };
+
+    const handleDeleteImage = (id: number) => {
+        if (window.confirm('确定要删除删除该镜像吗？')) {
+            setImages(images.filter(img => img.id !== id));
+        }
+    };
+
+    const handleScan = (id: number) => {
+        setImages(images.map(img => {
+            if (img.id === id) {
+                return { ...img, status: 'scanning' };
+            }
+            return img;
+        }));
+
+        setTimeout(() => {
+            setImages(prev => prev.map(img => {
+                if (img.id === id) {
+                    // @ts-ignore - targetStatus exists in our mock data
+                    return { ...img, status: img.targetStatus };
+                }
+                return img;
+            }));
+        }, 10000);
+    };
+
+    const handleResolveRisk = (id: number) => {
+        setImages(images.map(img => {
+            if (img.id === id) {
+                return { ...img, status: 'resolving' };
+            }
+            return img;
+        }));
+
+        setTimeout(() => {
+            setImages(prev => prev.map(img => {
+                if (img.id === id) {
+                    return { ...img, status: 'safe', vulnerabilities: 0 };
+                }
+                return img;
+            }));
+        }, 10000);
+    };
+
+    const toggleImageTimer = (id: number) => {
+        // @ts-ignore
+        setImages(images.map(img => img.id === id ? { ...img, timerActive: !img.timerActive } : img));
+    };
+
+    const handleCreateImage = () => {
+        if (!newImage.name) return;
+        setIsCreating(true);
+
+        setTimeout(() => {
+            setImages(prev => {
+                const id = prev.length > 0 ? Math.max(...prev.map(i => i.id)) + 1 : 1;
+                const now = new Date();
+                const created = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+                const image = {
+                    id,
+                    name: newImage.name,
+                    tag: newImage.tag,
+                    size: Math.floor(Math.random() * 5 + 1) + '.' + Math.floor(Math.random() * 9) + 'GB', // Random size
+                    created,
+                    status: 'unscanned',
+                    targetStatus: 'safe', // Default new images to eventually be safe
+                    vulnerabilities: 0,
+                    expiryDays: 30,
+                    expiryHours: 0,
+                    timerActive: true
+                };
+                return [...prev, image];
+            });
+            setIsCreating(false);
+            setIsCreateModalOpen(false);
+            setNewImage({
+                name: '', tag: 'v1.0', size: '0MB', description: '',
+                baseImage: 'ubuntu:22.04', sourceType: 'git', sourceUrl: '', buildArgs: '', autoScan: true,
+                fileName: '', fileSize: ''
+            });
+        }, 3000);
+    };
+
+    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        if (e.target.files && e.target.files.length > 0) {
+            const file = e.target.files[0];
+            const size = (file.size / (1024 * 1024)).toFixed(2) + ' MB';
+            setNewImage({
+                ...newImage,
+                fileName: file.name,
+                fileSize: size
+            });
+        }
+    };
+
+    return (
+        <div className={`layout-app-container ${theme}`}>
+            {/* 侧边栏 */}
+            <aside className={`layout-sidebar ${sidebarOpen ? 'w-64' : 'w-20'}`}>
+                <div className="layout-sidebar-header">
+                    {sidebarOpen && (
+                        <div className="flex items-center space-x-2">
+                            <Server className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+                            <h1 className="text-xl font-bold text-gray-800 dark:text-white">智能云管理</h1>
+                        </div>
+                    )}
+                    {!sidebarOpen && <Server className="h-6 w-6 text-blue-600 dark:text-blue-400 mx-auto" />}
+                    <button
+                        onClick={() => setSidebarOpen(!sidebarOpen)}
+                        className="p-1 rounded-md text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 dark:text-gray-300"
+                    >
+                        <Menu className={`h-5 w-5 transition-transform ${sidebarOpen ? '' : 'rotate-180'}`} />
+                    </button>
+                </div>
+
+                <nav className="layout-sidebar-nav">
+                    <ul className="space-y-1">
+                        <li>
+                            <Link to="/" className="layout-sidebar-link layout-sidebar-link-inactive">
+                                <BarChart2 className="h-5 w-5 mr-3" />
+                                {sidebarOpen && <span>仪表盘</span>}
+                            </Link>
+                        </li>
+                        <li>
+                            <Link to="/compute-power" className="layout-sidebar-link layout-sidebar-link-inactive">
+                                <Cpu className="h-5 w-5 mr-3" />
+                                {sidebarOpen && <span>算力调度</span>}
+                            </Link>
+                        </li>
+                        <li>
+                            <Link to="/resource-monitoring" className="layout-sidebar-link layout-sidebar-link-inactive">
+                                <Database className="h-5 w-5 mr-3" />
+                                {sidebarOpen && <span>资源监控</span>}
+                            </Link>
+                        </li>
+                        <li>
+                            <Link to="/business-management" className="layout-sidebar-link layout-sidebar-link-inactive">
+                                <Zap className="h-5 w-5 mr-3" />
+                                {sidebarOpen && <span>业务管理</span>}
+                            </Link>
+                        </li>
+                        {user?.role === 'admin' && (
+                            <li>
+                                <Link to="/compute-services" className="layout-sidebar-link layout-sidebar-link-active">
+                                    <Activity className="h-5 w-5 mr-3" />
+                                    {sidebarOpen && <span>算力监控服务</span>}
+                                </Link>
+                            </li>
+                        )}
+                    </ul>
+                </nav>
+
+                <div className="layout-sidebar-footer">
+                    <button
+                        onClick={toggleTheme}
+                        className="flex items-center justify-center w-full px-3 py-2 text-sm font-medium rounded-lg text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
+                    >
+                        {theme === 'light' ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
+                        {sidebarOpen && <span className="ml-3">{theme === 'light' ? '切换暗色' : '切换亮色'}</span>}
+                    </button>
+                </div>
+            </aside>
+
+            {/* 主内容区域 */}
+            <div className="layout-main-content-wrapper">
+                <header className="layout-header">
+                    <div className="layout-header-content">
+                        <div className="flex items-center">
+                            <button
+                                onClick={() => setSidebarOpen(!sidebarOpen)}
+                                className="p-2 mr-4 rounded-md text-gray-500 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700 md:hidden"
+                            >
+                                <Menu className="h-6 w-6" />
+                            </button>
+                            <h2 className="text-xl font-semibold text-gray-800 dark:text-white">算力监控服务</h2>
+                        </div>
+
+                        <div className="flex items-center space-x-3">
+                            <div className="flex items-center space-x-2 ml-2">
+                                <div className="hidden md:block">
+                                    <div className="text-sm font-medium text-gray-800 dark:text-white">{displayName}</div>
+                                    <div className="text-xs text-gray-500 dark:text-gray-400">{displayRole}</div>
+                                </div>
+                                <button
+                                    onClick={handleLogout}
+                                    className="p-2 rounded-full text-gray-500 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700 hover:text-red-500 dark:hover:text-red-400 ml-2 shadow-sm border border-transparent hover:border-gray-200 dark:hover:border-gray-600 transition-all"
+                                    title="退出登录"
+                                >
+                                    <LogOut className="h-4 w-4" />
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </header>
+
+                <main className="computeservices-main">
+                    <div className="computeservices-content-wrapper">
+
+                        {/* 运营与调度服务 */}
+                        <div>
+                            <div className="computeservices-header-section mb-6">
+                                <div>
+                                    <h3 className="computeservices-title">算力运营、监控与调度</h3>
+                                    <p className="computeservices-subtitle">
+                                        资源池化管理、计量计费、供需匹配与服务化输出
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                                <div className="computeservices-grid-card">
+                                    <div className="flex justify-between items-start mb-4">
+                                        <div className="computeservices-card-icon bg-blue-100 dark:bg-blue-900 mb-0">
+                                            <Layers className="text-blue-600 dark:text-blue-400 h-6 w-6" />
+                                        </div>
+                                        <span className="text-2xl font-bold text-blue-600 dark:text-blue-400">78%</span>
+                                    </div>
+                                    <h4 className="computeservices-card-title">资源池化管理</h4>
+                                    <p className="computeservices-card-desc mb-3">统一管理资源，算力池化利用率达78%</p>
+                                    <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                                        <div className="bg-blue-600 h-2 rounded-full" style={{ width: '78%' }}></div>
+                                    </div>
+                                </div>
+                                <div className="computeservices-grid-card">
+                                    <div className="flex justify-between items-start mb-4">
+                                        <div className="computeservices-card-icon bg-green-100 dark:bg-green-900 mb-0">
+                                            <DollarSign className="text-green-600 dark:text-green-400 h-6 w-6" />
+                                        </div>
+                                        <span className="text-2xl font-bold text-green-600 dark:text-green-400">¥12,450</span>
+                                    </div>
+                                    <h4 className="computeservices-card-title">今日营业额</h4>
+                                    <p className="computeservices-card-desc mb-3">今日算力服务总收入</p>
+                                    <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                                        <div className="bg-green-600 h-2 rounded-full" style={{ width: '65%' }}></div>
+                                    </div>
+                                </div>
+                                <div className="computeservices-grid-card">
+                                    <div className="flex justify-between items-start mb-4">
+                                        <div className="computeservices-card-icon bg-purple-100 dark:bg-purple-900 mb-0">
+                                            <Activity className="text-purple-600 dark:text-purple-400 h-6 w-6" />
+                                        </div>
+                                        <span className="text-2xl font-bold text-purple-600 dark:text-purple-400">92%</span>
+                                    </div>
+                                    <h4 className="computeservices-card-title">供需匹配</h4>
+                                    <p className="computeservices-card-desc mb-3">算力供需匹配成功率</p>
+                                    <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                                        <div className="bg-purple-600 h-2 rounded-full" style={{ width: '92%' }}></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* 镜像管理服务 */}
+                        <div>
+                            <div className="computeservices-header-section mb-6">
+                                <div>
+                                    <h3 className="computeservices-title">镜像管理服务</h3>
+                                    <p className="computeservices-subtitle">
+                                        镜像制作、仓库管理、分发部署与安全扫描
+                                    </p>
+                                </div>
+                                <div className="computeservices-header-actions">
+                                    <button
+                                        onClick={() => setIsCreateModalOpen(true)}
+                                        className="computeservices-create-btn"
+                                    >
+                                        <Plus className="h-4 w-4 mr-2" />制作镜像
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div className="computeservices-table-card">
+                                <div className="computeservices-table-header">
+                                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white">镜像仓库列表</h3>
+                                </div>
+                                <div className="computeservices-table-container">
+                                    <table className="computeservices-table">
+                                        <thead className="computeservices-thead">
+                                            <tr>
+                                                <th className="computeservices-th">镜像名称</th>
+                                                <th className="computeservices-th">标签</th>
+                                                <th className="computeservices-th">大小</th>
+                                                <th className="computeservices-th">创建时间</th>
+                                                <th className="computeservices-th">安全状态</th>
+                                                <th className="computeservices-th">漏洞数</th>
+                                                <th className="computeservices-th">到期日期</th>
+                                                <th className="computeservices-th text-right">操作</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="computeservices-tbody">
+                                            {images.map((img) => (
+                                                <tr key={img.id} className="computeservices-tr">
+                                                    <td className="computeservices-td">
+                                                        <div className="flex items-center">
+                                                            <Box className="h-5 w-5 text-blue-500 mr-2" />
+                                                            <span className="font-medium text-gray-900 dark:text-white">{img.name}</span>
+                                                        </div>
+                                                    </td>
+                                                    <td className="computeservices-td text-gray-500 dark:text-gray-400">{img.tag}</td>
+                                                    <td className="computeservices-td text-gray-500 dark:text-gray-400">{img.size}</td>
+                                                    <td className="computeservices-td text-gray-500 dark:text-gray-400">{img.created}</td>
+                                                    <td className="computeservices-td">{getStatusBadge(img.status)}</td>
+                                                    <td className="computeservices-td">
+                                                        {['unscanned', 'scanning'].includes(img.status) ? (
+                                                            <span className="text-gray-400">-</span>
+                                                        ) : (
+                                                            <span className={`${img.vulnerabilities > 0 ? 'text-red-500 font-bold' : 'text-green-500'}`}>
+                                                                {img.vulnerabilities}
+                                                            </span>
+                                                        )}
+                                                    </td>
+                                                    <td className="computeservices-td">
+                                                        <div className="flex items-center space-x-2">
+                                                            {/* @ts-ignore */}
+                                                            <span className={`text-sm ${img.timerActive ? 'text-amber-600 dark:text-amber-500' : 'text-gray-400'}`}>
+                                                                {/* @ts-ignore */}
+                                                                {img.timerActive ? `${img.expiryDays}天${img.expiryHours}小时` : '未开启'}
+                                                            </span>
+                                                            <button
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    toggleImageTimer(img.id);
+                                                                }}
+                                                                /* @ts-ignore */
+                                                                title={img.timerActive ? "取消计时" : "恢复计时"}
+                                                                className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                                                                    /* @ts-ignore */
+                                                                    img.timerActive ? 'bg-purple-600' : 'bg-gray-200 dark:bg-gray-700'
+                                                                    }`}
+                                                            >
+                                                                <span
+                                                                    aria-hidden="true"
+                                                                    className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                                                                        /* @ts-ignore */
+                                                                        img.timerActive ? 'translate-x-4' : 'translate-x-0'
+                                                                        }`}
+                                                                />
+                                                            </button>
+                                                        </div>
+                                                    </td>
+                                                    <td className="computeservices-td text-right">
+                                                        <div className="flex justify-end space-x-3">
+                                                            {img.status === 'unscanned' ? (
+                                                                <button
+                                                                    onClick={() => handleScan(img.id)}
+                                                                    className="computeservices-action-btn text-blue-500 hover:text-blue-600"
+                                                                    title="安全扫描"
+                                                                >
+                                                                    <Shield className="h-5 w-5" />
+                                                                </button>
+                                                            ) : img.status === 'scanning' ? (
+                                                                <span className="computeservices-action-btn text-blue-400 cursor-not-allowed">
+                                                                    <RefreshCw className="h-5 w-5 animate-spin" />
+                                                                </span>
+                                                            ) : (img.status === 'risk' || img.status === 'warning') ? (
+                                                                <button
+                                                                    onClick={() => handleResolveRisk(img.id)}
+                                                                    className="computeservices-action-btn text-amber-500 hover:text-amber-600"
+                                                                    title="处理风险"
+                                                                >
+                                                                    <RefreshCw className="h-5 w-5" />
+                                                                </button>
+                                                            ) : img.status === 'resolving' ? (
+                                                                <span className="computeservices-action-btn text-amber-400 cursor-not-allowed">
+                                                                    <RefreshCw className="h-5 w-5 animate-spin" />
+                                                                </span>
+                                                            ) : (
+                                                                <span className="text-gray-300">
+                                                                    <Shield className="h-5 w-5" />
+                                                                </span>
+                                                            )}
+
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </main>
+            </div>
+
+            {/* 创建镜像模态框 */}
+            {isCreateModalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-sm">
+                    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden transform transition-all scale-100">
+                        <div className="flex justify-between items-center p-6 border-b border-gray-200 dark:border-gray-700">
+                            <div>
+                                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">制作新镜像</h3>
+                                <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">配置并构建您的业务容器镜像</p>
+                            </div>
+                            <button
+                                onClick={() => setIsCreateModalOpen(false)}
+                                className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+                            >
+                                <X className="h-5 w-5" />
+                            </button>
+                        </div>
+
+                        <div className="p-6 space-y-6 max-h-[70vh] overflow-y-auto">
+                            {/* 基础信息 */}
+                            <div className="grid grid-cols-2 gap-6">
+                                <div className="col-span-2">
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                                        <span className="text-red-500 mr-1">*</span>镜像名称
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={newImage.name}
+                                        onChange={(e) => setNewImage({ ...newImage, name: e.target.value })}
+                                        placeholder="例如: my-app-service"
+                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white"
+                                    />
+                                    <p className="mt-1 text-xs text-gray-500">仅支持小写字母、数字和连字符</p>
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">标签 (Tag)</label>
+                                    <input
+                                        type="text"
+                                        value={newImage.tag}
+                                        onChange={(e) => setNewImage({ ...newImage, tag: e.target.value })}
+                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white"
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">基础镜像</label>
+                                    <select
+                                        value={newImage.baseImage}
+                                        onChange={(e) => setNewImage({ ...newImage, baseImage: e.target.value })}
+                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white"
+                                    >
+                                        <option value="ubuntu:22.04">ubuntu:22.04</option>
+                                        <option value="alpine:3.18">alpine:3.18</option>
+                                        <option value="python:3.9-slim">python:3.9-slim</option>
+                                        <option value="node:18-alpine">node:18-alpine</option>
+                                        <option value="golang:1.20">golang:1.20</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            {/* 构建源 */}
+                            <div className="border-t border-gray-200 dark:border-gray-700 pt-6">
+                                <h4 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">代码来源</h4>
+                                <div className="flex space-x-4 mb-4">
+                                    <label className="flex items-center space-x-2 cursor-pointer">
+                                        <input
+                                            type="radio"
+                                            checked={newImage.sourceType === 'git'}
+                                            onChange={() => setNewImage({ ...newImage, sourceType: 'git' })}
+                                            className="text-blue-600 focus:ring-blue-500"
+                                        />
+                                        <span className="text-sm text-gray-700 dark:text-gray-300">Git 仓库</span>
+                                    </label>
+                                    <label className="flex items-center space-x-2 cursor-pointer">
+                                        <input
+                                            type="radio"
+                                            checked={newImage.sourceType === 'upload'}
+                                            onChange={() => setNewImage({ ...newImage, sourceType: 'upload' })}
+                                            className="text-blue-600 focus:ring-blue-500"
+                                        />
+                                        <span className="text-sm text-gray-700 dark:text-gray-300">本地上传</span>
+                                    </label>
+                                </div>
+
+                                {newImage.sourceType === 'git' ? (
+                                    <div className="space-y-3">
+                                        <input
+                                            type="text"
+                                            value={newImage.sourceUrl}
+                                            onChange={(e) => setNewImage({ ...newImage, sourceUrl: e.target.value })}
+                                            placeholder="https://github.com/username/repository.git"
+                                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white font-mono text-sm"
+                                        />
+                                        <div className="flex space-x-4">
+                                            <input
+                                                type="text"
+                                                placeholder="Branch (default: main)"
+                                                className="w-1/3 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white text-sm"
+                                            />
+                                            <input
+                                                type="text"
+                                                placeholder="Dockerfile Path (default: ./Dockerfile)"
+                                                className="w-2/3 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white text-sm"
+                                            />
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <div className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-8 text-center bg-gray-50 dark:bg-gray-800/50">
+                                        <input
+                                            type="file"
+                                            id="file-upload"
+                                            className="hidden"
+                                            onChange={handleFileChange}
+                                            accept=".zip,.tar.gz"
+                                        />
+                                        {newImage.fileName ? (
+                                            <div className="flex flex-col items-center">
+                                                <Box className="h-10 w-10 text-blue-500 mb-2" />
+                                                <p className="text-sm font-medium text-gray-900 dark:text-white">{newImage.fileName}</p>
+                                                <p className="text-xs text-gray-500">{newImage.fileSize}</p>
+                                                <button
+                                                    onClick={() => setNewImage({ ...newImage, fileName: '', fileSize: '' })}
+                                                    className="mt-2 text-xs text-red-500 hover:text-red-600"
+                                                >
+                                                    移除文件
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <>
+                                                <div className="text-gray-500 dark:text-gray-400 mb-2">拖拽文件到此处，或点击上传</div>
+                                                <label
+                                                    htmlFor="file-upload"
+                                                    className="px-4 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md text-sm shadow-sm hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors cursor-pointer inline-block"
+                                                >
+                                                    选择文件
+                                                </label>
+                                                <p className="mt-2 text-xs text-gray-400">支持 .zip, .tar.gz 格式</p>
+                                            </>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* 高级配置 */}
+                            <div className="border-t border-gray-200 dark:border-gray-700 pt-6">
+                                <h4 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">构建配置</h4>
+                                <div className="grid grid-cols-1 gap-4">
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">构建参数 (Build Args)</label>
+                                        <textarea
+                                            value={newImage.buildArgs}
+                                            onChange={(e) => setNewImage({ ...newImage, buildArgs: e.target.value })}
+                                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white font-mono text-sm h-20"
+                                            placeholder="KEY=VALUE&#10;ANOTHER_KEY=VALUE"
+                                        />
+                                    </div>
+
+                                    <div className="flex items-center space-x-2 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-100 dark:border-blue-800">
+                                        <input
+                                            type="checkbox"
+                                            id="autoScan"
+                                            checked={newImage.autoScan}
+                                            onChange={(e) => setNewImage({ ...newImage, autoScan: e.target.checked })}
+                                            className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                                        />
+                                        <label htmlFor="autoScan" className="text-sm text-gray-700 dark:text-gray-300 cursor-pointer select-none">
+                                            构建完成后自动进行<span className="font-medium text-blue-600 dark:text-blue-400 mx-1">安全漏洞扫描</span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="p-6 border-t border-gray-200 dark:border-gray-700 flex justify-end space-x-3 bg-gray-50 dark:bg-gray-800/50">
+                            <button
+                                onClick={() => setIsCreateModalOpen(false)}
+                                className="px-4 py-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
+                            >
+                                取消
+                            </button>
+                            <button
+                                onClick={handleCreateImage}
+                                disabled={isCreating}
+                                className={`px-6 py-2 bg-blue-600 text-white rounded-lg transition-colors shadow-md flex items-center ${isCreating ? 'opacity-70 cursor-not-allowed' : 'hover:bg-blue-700'}`}
+                            >
+                                {isCreating && <RefreshCw className="h-4 w-4 mr-2 animate-spin" />}
+                                {isCreating ? '正在构建...' : '开始构建'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}

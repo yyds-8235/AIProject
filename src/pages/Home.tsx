@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useTheme } from '@/hooks/useTheme';
 import { useAuth } from '@/contexts/authContext';
 import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts';
-import { Bell, Settings, HelpCircle, Moon, Sun, Menu, User, Server, Cpu, Database, Zap, Clock, DollarSign, BarChart2, LogOut, ChevronRight, X } from 'lucide-react';
+import { Bell, Settings, HelpCircle, Moon, Sun, Menu, User, Server, Cpu, Database, Zap, Clock, DollarSign, BarChart2, LogOut, ChevronRight, X, Activity } from 'lucide-react';
 import '@/style/Layout.css';
 import '@/style/Home.css';
 import '@/style/ComputePowerModule.css';
@@ -173,6 +173,17 @@ export default function Home() {
                 {sidebarOpen && <span>业务管理</span>}
               </Link>
             </li>
+            {user?.role === 'admin' && (
+              <li>
+                <Link
+                  to="/compute-services"
+                  className="layout-sidebar-link layout-sidebar-link-inactive"
+                >
+                  <Activity className="h-5 w-5 mr-3" />
+                  {sidebarOpen && <span>算力监控服务</span>}
+                </Link>
+              </li>
+            )}
           </ul>
         </nav>
 

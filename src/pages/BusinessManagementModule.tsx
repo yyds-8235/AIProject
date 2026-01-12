@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useTheme } from '@/hooks/useTheme';
 import {
@@ -7,7 +7,7 @@ import {
   Moon, Sun, Upload, Download, Play, PauseCircle,
   FileText, Code, Database as DatabaseIcon, Network,
   ChevronRight, RefreshCw, PlusCircle, Save, Trash2,
-  Share2, GitBranch, Layers, BarChart as BarChartIcon, CheckCircle, LogOut, Loader2, Eye
+  Share2, GitBranch, Layers, BarChart as BarChartIcon, CheckCircle, LogOut, Loader2, Eye, Activity
 } from 'lucide-react';
 import {
   PieChart, Pie, Cell, Tooltip, ResponsiveContainer
@@ -55,12 +55,14 @@ const modelTypesData = [
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8', '#82ca9d'];
 
-const staticResultData = [
-  { metric: "准确率 (Accuracy)", value: "94.2%", baseline: "91.5%", status: "提升" },
-  { metric: "召回率 (Recall)", value: "92.8%", baseline: "89.2%", status: "提升" },
-  { metric: "F1 分数", value: "93.5%", baseline: "90.3%", status: "提升" },
-  { metric: "训练耗时", value: "12h 45m", baseline: "14h 20m", status: "优化" },
-  { metric: "模型大小", value: "320MB", baseline: "315MB", status: "保持" },
+const detectionResultData = [
+  { category: "水果", item: "苹果", count: 12, confidence: "98.5%" },
+  { category: "水果", item: "香蕉", count: 8, confidence: "96.2%" },
+  { category: "水果", item: "橘子", count: 15, confidence: "95.8%" },
+  { category: "动物", item: "猫", count: 3, confidence: "99.1%" },
+  { category: "动物", item: "狗", count: 5, confidence: "97.8%" },
+  { category: "交通工具", item: "汽车", count: 24, confidence: "99.5%" },
+  { category: "交通工具", item: "自行车", count: 7, confidence: "94.2%" },
 ];
 
 export default function BusinessManagementModule() {
@@ -110,6 +112,20 @@ export default function BusinessManagementModule() {
   const [isCreateServiceOpen, setIsCreateServiceOpen] = useState(false);
   const [isResultModalOpen, setIsResultModalOpen] = useState(false);
   const [selectedJobForResult, setSelectedJobForResult] = useState<any>(null);
+  const [analysisProgress, setAnalysisProgress] = useState(0);
+
+  // Simulate analysis progress
+  useEffect(() => {
+    if (isResultModalOpen && analysisProgress < 100) {
+      const timer = setTimeout(() => {
+        setAnalysisProgress(prev => {
+          const next = prev + Math.floor(Math.random()) + 1;
+          return next > 100 ? 100 : next;
+        });
+      }, 200);
+      return () => clearTimeout(timer);
+    }
+  }, [isResultModalOpen, analysisProgress]);
 
   // 新建任务表单状态
   const [newTask, setNewTask] = useState({
@@ -203,6 +219,31 @@ export default function BusinessManagementModule() {
     }, 1000); // 1 second delay
   };
 
+  const handleDownloadReport = () => {
+    // Define headers
+    const headers = ['类别', '识别物品', '数量', '平均置信度'];
+
+    // Convert data to CSV format
+    const csvContent = [
+      headers.join(','),
+      ...detectionResultData.map(row =>
+        [row.category, row.item, row.count, row.confidence].join(',')
+      )
+    ].join('\n');
+
+    // Add BOM for proper UTF-8 handling in Excel
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+
+    link.setAttribute('href', url);
+    link.setAttribute('download', `report_${selectedJobForResult?.name || 'task'}_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   // 模拟用户信息
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -293,6 +334,17 @@ export default function BusinessManagementModule() {
                 {sidebarOpen && <span>业务管理</span>}
               </Link>
             </li>
+            {user?.role === 'admin' && (
+              <li>
+                <Link
+                  to="/compute-services"
+                  className="layout-sidebar-link layout-sidebar-link-inactive"
+                >
+                  <Activity className="h-5 w-5 mr-3" />
+                  {sidebarOpen && <span>算力监控服务</span>}
+                </Link>
+              </li>
+            )}
           </ul>
         </nav>
 
@@ -608,16 +660,34 @@ export default function BusinessManagementModule() {
                         </td>
                         <td className="business-td text-right text-sm font-medium">
                           <div className="business-action-btn-group">
-                            <button className="business-action-icon-btn hover:text-blue-500" title="上传代码">
+                            <button
+                              className="business-action-icon-btn hover:text-blue-500"
+                              title="上传代码"
+                              onClick={() => {
+                                const input = document.createElement('input');
+                                input.type = 'file';
+                                input.accept = '.py,.js,.ts,.cpp,.java'; // Optional: filter for code files
+                                input.click();
+                              }}
+                            >
                               <Code className="h-5 w-5" />
                             </button>
-                            <button className="business-action-icon-btn hover:text-indigo-500" title="上传文件">
+                            <button
+                              className="business-action-icon-btn hover:text-indigo-500"
+                              title="上传文件"
+                              onClick={() => {
+                                const input = document.createElement('input');
+                                input.type = 'file';
+                                input.click();
+                              }}
+                            >
                               <Upload className="h-5 w-5" />
                             </button>
-                            {job.status === "已完成" && (
+                            {job.status === "运行中" && (
                               <button
                                 onClick={() => {
                                   setSelectedJobForResult(job);
+                                  setAnalysisProgress(0);
                                   setIsResultModalOpen(true);
                                 }}
                                 className="business-action-icon-btn hover:text-amber-500"
@@ -905,44 +975,78 @@ export default function BusinessManagementModule() {
                   </button>
                 </div>
                 <div className="p-6">
-                  <div className="mb-6">
-                    <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-                      以下是任务的训练结果对比数据，展示了当前模型与基准模型的性能差异。
-                    </p>
-                    <div className="overflow-hidden border border-gray-200 dark:border-gray-700 rounded-lg">
-                      <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                        <thead className="bg-gray-50 dark:bg-gray-700">
-                          <tr>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">指标</th>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">当前值</th>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">基准值</th>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">状态</th>
-                          </tr>
-                        </thead>
-                        <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-                          {staticResultData.map((row, idx) => (
-                            <tr key={idx}>
-                              <td className="px-4 py-3 text-sm font-medium text-gray-900 dark:text-white">{row.metric}</td>
-                              <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300">{row.value}</td>
-                              <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300">{row.baseline}</td>
-                              <td className="px-4 py-3 text-sm">
-                                <span className={`px-2 py-1 rounded text-xs font-medium ${row.status === '提升' ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300' :
-                                    row.status === '优化' ? 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300' :
-                                      'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'
-                                  }`}>
-                                  {row.status}
-                                </span>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                  {analysisProgress < 100 ? (
+                    <div className="flex flex-col items-center justify-center py-12">
+                      <div className="w-16 h-16 mb-4 relative">
+                        <Loader2 className="w-16 h-16 text-blue-500 animate-spin" />
+                        <div className="absolute inset-0 flex items-center justify-center text-xs font-bold text-blue-700 dark:text-blue-300">
+                          {analysisProgress}%
+                        </div>
+                      </div>
+                      <h4 className="text-lg font-medium text-gray-900 dark:text-white mb-2">正在分析训练结果...</h4>
+                      <p className="text-sm text-gray-500 dark:text-gray-400">请稍候，系统正在生成详细报告</p>
+                      <div className="w-64 h-2 bg-gray-200 dark:bg-gray-700 rounded-full mt-6 overflow-hidden">
+                        <div
+                          className="h-full bg-blue-600 transition-all duration-300 ease-out"
+                          style={{ width: `${analysisProgress}%` }}
+                        ></div>
+                      </div>
                     </div>
-                  </div>
+                  ) : (
+                    <div className="mb-6 animate-fadeIn">
+                      <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
+                        以下是上传文件的识别结果分析，统计了识别出的各类物品数量及置信度。
+                      </p>
+                      <div className="overflow-hidden border border-gray-200 dark:border-gray-700 rounded-lg">
+                        <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                          <thead className="bg-gray-50 dark:bg-gray-700">
+                            <tr>
+                              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">类别</th>
+                              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">识别物品</th>
+                              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">数量</th>
+                              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">平均置信度</th>
+                            </tr>
+                          </thead>
+                          <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                            {detectionResultData.map((row, idx) => (
+                              <tr key={idx}>
+                                <td className="px-4 py-3 text-sm font-medium text-gray-900 dark:text-white">
+                                  <span className={`px-2 py-1 rounded-full text-xs ${row.category === '水果' ? 'bg-green-100 text-green-800' :
+                                    row.category === '动物' ? 'bg-amber-100 text-amber-800' :
+                                      'bg-blue-100 text-blue-800'
+                                    }`}>
+                                    {row.category}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300">{row.item}</td>
+                                <td className="px-4 py-3 text-sm font-bold text-gray-900 dark:text-white">{row.count}</td>
+                                <td className="px-4 py-3 text-sm">
+                                  <div className="flex items-center">
+                                    <div className="w-16 h-2 bg-gray-200 rounded-full mr-2">
+                                      <div
+                                        className="h-full bg-blue-600 rounded-full"
+                                        style={{ width: row.confidence }}
+                                      ></div>
+                                    </div>
+                                    <span className="text-gray-600 dark:text-gray-300">{row.confidence}</span>
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
                 </div>
                 <div className="p-6 border-t border-gray-200 dark:border-gray-700 flex justify-end space-x-3">
                   <button onClick={() => setIsResultModalOpen(false)} className="px-4 py-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg">关闭</button>
-                  <button className="px-4 py-2 bg-blue-600 text-white hover:bg-blue-700 rounded-lg flex items-center">
+                  <button
+                    onClick={handleDownloadReport}
+                    disabled={analysisProgress < 100}
+                    className={`px-4 py-2 bg-blue-600 text-white rounded-lg flex items-center transition-colors ${analysisProgress < 100 ? 'opacity-50 cursor-not-allowed' : 'hover:bg-blue-700'
+                      }`}
+                  >
                     <Download className="h-4 w-4 mr-2" />
                     下载完整报告
                   </button>
@@ -952,7 +1056,7 @@ export default function BusinessManagementModule() {
           )}
 
         </main>
-      </div>
+      </div >
     </div >
 
   );

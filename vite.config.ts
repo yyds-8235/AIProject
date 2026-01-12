@@ -1,16 +1,27 @@
-/** WARNING: DON'T EDIT THIS FILE */
-/** WARNING: DON'T EDIT THIS FILE */
-/** WARNING: DON'T EDIT THIS FILE */
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+import path from 'path'
 
-import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
-import tsconfigPaths from "vite-tsconfig-paths";
-
-function getPlugins() {
-  const plugins = [react(), tsconfigPaths()];
-  return plugins;
-}
-
+// https://vite.dev/config/
 export default defineConfig({
-  plugins: getPlugins(),
-});
+  plugins: [react()],
+  resolve: {  // 配置别名
+    alias: {
+      "@": path.resolve(__dirname, "src")
+    }
+  },
+  base: './', // 确保使用相对路径
+  build: {
+    assetsDir: 'assets',
+    outDir: 'dist',
+    sourcemap: false,
+    minify: 'terser',
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          vendor: ['react', 'react-dom']
+        }
+      }
+    }
+  },
+})

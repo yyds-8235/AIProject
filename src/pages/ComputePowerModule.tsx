@@ -6,7 +6,7 @@ import {
   Filter, MoreVertical, Play, PauseCircle,
   Settings, Menu, User, Bell, HelpCircle, Moon, Sun,
   ChevronRight, HardDrive, DollarSign, Calendar, LogOut, Clock,
-  BarChart2, Loader2, X, ChevronLeft
+  BarChart2, Loader2, X, ChevronLeft, Activity
 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { useAuth } from '@/contexts/authContext';
@@ -16,11 +16,11 @@ import '@/style/ComputePowerModule.css';
 
 // 模拟数据
 const computeInstancesData = [
-  { id: 1, name: "dl-training-001", type: "在线训练", status: "运行中", gpuCount: 4, memory: "64GB", storage: "1TB", startTime: "2025-12-28 09:30", cost: "¥128.50/天" },
-  { id: 2, name: "model-infer-002", type: "在线推理", status: "运行中", gpuCount: 2, memory: "32GB", storage: "500GB", startTime: "2025-12-29 14:15", cost: "¥64.25/天" },
-  { id: 3, name: "dev-env-003", type: "开发环境", status: "已停止", gpuCount: 1, memory: "16GB", storage: "200GB", startTime: "2025-12-27 16:45", cost: "¥32.10/天" },
-  { id: 4, name: "test-env-004", type: "测试环境", status: "运行中", gpuCount: 1, memory: "16GB", storage: "100GB", startTime: "2025-12-30 10:20", cost: "¥32.10/天" },
-  { id: 5, name: "dl-training-005", type: "在线训练", status: "运行中", gpuCount: 8, memory: "128GB", storage: "2TB", startTime: "2025-12-29 11:05", cost: "¥256.80/天" }
+  { id: 1, name: "dl-training-001", type: "在线训练", status: "运行中", gpuCount: 4, cpuModel: 'Intel Xeon Platinum 8358 (32C)', memory: "64GB", storage: "1TB", startTime: "2025-12-28 09:30", cost: "¥128.50/天" },
+  { id: 2, name: "model-infer-002", type: "在线推理", status: "运行中", gpuCount: 2, cpuModel: 'Intel Xeon Gold 6248R (24C)', memory: "32GB", storage: "500GB", startTime: "2025-12-29 14:15", cost: "¥64.25/天" },
+  { id: 3, name: "dev-env-003", type: "开发环境", status: "已停止", gpuCount: 1, cpuModel: 'AMD EPYC 7763 (64C)', memory: "16GB", storage: "200GB", startTime: "2025-12-27 16:45", cost: "¥32.10/天" },
+  { id: 4, name: "test-env-004", type: "测试环境", status: "运行中", gpuCount: 1, cpuModel: 'Intel Xeon Silver 4210R (10C)', memory: "16GB", storage: "100GB", startTime: "2025-12-30 10:20", cost: "¥32.10/天" },
+  { id: 5, name: "dl-training-005", type: "在线训练", status: "运行中", gpuCount: 8, cpuModel: 'AMD EPYC 7763 (64C)', memory: "128GB", storage: "2TB", startTime: "2025-12-29 11:05", cost: "¥256.80/天" }
 ];
 
 const gpuUsageData = [
@@ -61,6 +61,7 @@ export default function ComputePowerModule() {
   const [newInstance, setNewInstance] = useState({
     name: '',
     type: '在线训练',
+    cpuModel: 'Intel Xeon Platinum 8358 (32C)',
     gpuCount: 1,
     memory: '16GB',
     storage: '100GB'
@@ -85,6 +86,7 @@ export default function ComputePowerModule() {
       name: newInstance.name || `new-instance-${id}`,
       type: newInstance.type,
       status: '运行中',
+      cpuModel: newInstance.cpuModel,
       gpuCount: newInstance.gpuCount,
       memory: newInstance.memory,
       storage: newInstance.storage,
@@ -97,6 +99,7 @@ export default function ComputePowerModule() {
     setNewInstance({
       name: '',
       type: '在线训练',
+      cpuModel: 'Intel Xeon Platinum 8358 (32C)',
       gpuCount: 1,
       memory: '16GB',
       storage: '100GB'
@@ -201,6 +204,17 @@ export default function ComputePowerModule() {
                 {sidebarOpen && <span>业务管理</span>}
               </Link>
             </li>
+            {user?.role === 'admin' && (
+              <li>
+                <Link
+                  to="/compute-services"
+                  className="layout-sidebar-link layout-sidebar-link-inactive"
+                >
+                  <Activity className="h-5 w-5 mr-3" />
+                  {sidebarOpen && <span>算力监控服务</span>}
+                </Link>
+              </li>
+            )}
           </ul>
         </nav>
 
@@ -406,10 +420,13 @@ export default function ComputePowerModule() {
                         状态
                       </th>
                       <th scope="col" className="computepower-th">
+                        CPU型号
+                      </th>
+                      <th scope="col" className="computepower-th">
                         GPU数量
                       </th>
                       <th scope="col" className="computepower-th">
-                        内存
+                        显存
                       </th>
                       <th scope="col" className="computepower-th">
                         存储
@@ -441,6 +458,11 @@ export default function ComputePowerModule() {
                           <span className={`computepower-status-badge ${getStatusClass(instance.status)}`}>
                             {instance.status}
                           </span>
+                        </td>
+                        <td className="computepower-td">
+                          <div className="flex items-center">
+                            <span className="text-sm text-gray-900 dark:text-white">{instance.cpuModel}</span>
+                          </div>
                         </td>
                         <td className="computepower-td">
                           <div className="flex items-center">
@@ -634,6 +656,20 @@ export default function ComputePowerModule() {
                     <option>开发环境</option>
                     <option>测试环境</option>
                   </select>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">CPU型号</label>
+                    <select
+                      value={newInstance.cpuModel}
+                      onChange={(e) => setNewInstance({ ...newInstance, cpuModel: e.target.value })}
+                      className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white"
+                    >
+                      <option>Intel Xeon Platinum 8358 (32C)</option>
+                      <option>Intel Xeon Gold 6248R (24C)</option>
+                      <option>Intel Xeon Silver 4210R (10C)</option>
+                      <option>AMD EPYC 7763 (64C)</option>
+                      <option>AMD EPYC 7543 (32C)</option>
+                    </select>
+                  </div>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
@@ -650,7 +686,7 @@ export default function ComputePowerModule() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">内存</label>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">显存</label>
                     <select
                       value={newInstance.memory}
                       onChange={(e) => setNewInstance({ ...newInstance, memory: e.target.value })}
