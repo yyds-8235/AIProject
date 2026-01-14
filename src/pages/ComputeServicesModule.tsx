@@ -180,12 +180,12 @@ export default function ComputeServicesModule() {
 
                 <nav className="layout-sidebar-nav">
                     <ul className="space-y-1">
-                        <li>
+                        {/* <li>
                             <Link to="/" className="layout-sidebar-link layout-sidebar-link-inactive">
                                 <BarChart2 className="h-5 w-5 mr-3" />
                                 {sidebarOpen && <span>仪表盘</span>}
                             </Link>
-                        </li>
+                        </li> */}
                         <li>
                             <Link to="/compute-power" className="layout-sidebar-link layout-sidebar-link-inactive">
                                 <Cpu className="h-5 w-5 mr-3" />
@@ -272,44 +272,87 @@ export default function ComputeServicesModule() {
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
                                 <div className="computeservices-grid-card">
                                     <div className="flex justify-between items-start mb-4">
                                         <div className="computeservices-card-icon bg-blue-100 dark:bg-blue-900 mb-0">
-                                            <Layers className="text-blue-600 dark:text-blue-400 h-6 w-6" />
+                                            <Server className="text-blue-600 dark:text-blue-400 h-6 w-6" />
                                         </div>
-                                        <span className="text-2xl font-bold text-blue-600 dark:text-blue-400">78%</span>
+                                        <span className="text-2xl font-bold text-blue-600 dark:text-blue-400">3,456</span>
                                     </div>
-                                    <h4 className="computeservices-card-title">资源池化管理</h4>
-                                    <p className="computeservices-card-desc mb-3">统一管理资源，算力池化利用率达78%</p>
+                                    <h4 className="computeservices-card-title">总实例数</h4>
+                                    <p className="computeservices-card-desc mb-3">平台纳管的计算实例总数量</p>
                                     <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-                                        <div className="bg-blue-600 h-2 rounded-full" style={{ width: '78%' }}></div>
+                                        <div className="bg-blue-600 h-2 rounded-full" style={{ width: '100%' }}></div>
                                     </div>
                                 </div>
                                 <div className="computeservices-grid-card">
                                     <div className="flex justify-between items-start mb-4">
                                         <div className="computeservices-card-icon bg-green-100 dark:bg-green-900 mb-0">
-                                            <DollarSign className="text-green-600 dark:text-green-400 h-6 w-6" />
+                                            <Activity className="text-green-600 dark:text-green-400 h-6 w-6" />
                                         </div>
-                                        <span className="text-2xl font-bold text-green-600 dark:text-green-400">¥12,450</span>
+                                        <span className="text-2xl font-bold text-green-600 dark:text-green-400">2,890</span>
                                     </div>
-                                    <h4 className="computeservices-card-title">今日营业额</h4>
-                                    <p className="computeservices-card-desc mb-3">今日算力服务总收入</p>
+                                    <h4 className="computeservices-card-title">活跃实例</h4>
+                                    <p className="computeservices-card-desc mb-3">当前正在运行任务的实例</p>
                                     <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-                                        <div className="bg-green-600 h-2 rounded-full" style={{ width: '65%' }}></div>
+                                        <div className="bg-green-600 h-2 rounded-full" style={{ width: '83%' }}></div>
                                     </div>
                                 </div>
                                 <div className="computeservices-grid-card">
                                     <div className="flex justify-between items-start mb-4">
                                         <div className="computeservices-card-icon bg-purple-100 dark:bg-purple-900 mb-0">
-                                            <Activity className="text-purple-600 dark:text-purple-400 h-6 w-6" />
+                                            <Cpu className="text-purple-600 dark:text-purple-400 h-6 w-6" />
                                         </div>
-                                        <span className="text-2xl font-bold text-purple-600 dark:text-purple-400">92%</span>
+                                        <span className="text-2xl font-bold text-purple-600 dark:text-purple-400">78.5%</span>
                                     </div>
-                                    <h4 className="computeservices-card-title">供需匹配</h4>
-                                    <p className="computeservices-card-desc mb-3">算力供需匹配成功率</p>
+                                    <h4 className="computeservices-card-title">资源利用率</h4>
+                                    <p className="computeservices-card-desc mb-3">全局计算资源平均使用效率</p>
                                     <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-                                        <div className="bg-purple-600 h-2 rounded-full" style={{ width: '92%' }}></div>
+                                        <div className="bg-purple-600 h-2 rounded-full" style={{ width: '78.5%' }}></div>
+                                    </div>
+                                </div>
+                                <div className="computeservices-grid-card">
+                                    <div className="flex justify-between items-start mb-4">
+                                        <div className="computeservices-card-icon bg-amber-100 dark:bg-amber-900 mb-0">
+                                            <Clock className="text-amber-600 dark:text-amber-400 h-6 w-6" />
+                                        </div>
+                                        <span className="text-2xl font-bold text-amber-600 dark:text-amber-400">12,450 h</span>
+                                    </div>
+                                    <h4 className="computeservices-card-title">运行时长</h4>
+                                    <p className="computeservices-card-desc mb-3">本周期累计有效计算时长</p>
+                                    <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                                        <div className="bg-amber-600 h-2 rounded-full" style={{ width: '100%' }}></div>
+                                    </div>
+                                </div>
+                                <div className="computeservices-grid-card">
+                                    <div className="flex justify-between items-start mb-4">
+                                        <div className="computeservices-card-icon bg-cyan-100 dark:bg-cyan-900 mb-0">
+                                            <BarChart2 className="text-cyan-600 dark:text-cyan-400 h-6 w-6" />
+                                        </div>
+                                        <span className="text-lg font-bold text-cyan-600 dark:text-cyan-400">分布健康</span>
+                                    </div>
+                                    <h4 className="computeservices-card-title">资源利用率分布</h4>
+                                    <p className="computeservices-card-desc mb-3">低/中/高负载: 20/50/30%</p>
+                                    <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2 flex overflow-hidden">
+                                        <div className="bg-green-500 h-2" style={{ width: '20%' }} title="低负载"></div>
+                                        <div className="bg-blue-500 h-2" style={{ width: '50%' }} title="中负载"></div>
+                                        <div className="bg-orange-500 h-2" style={{ width: '30%' }} title="高负载"></div>
+                                    </div>
+                                </div>
+                                <div className="computeservices-grid-card">
+                                    <div className="flex justify-between items-start mb-4">
+                                        <div className="computeservices-card-icon bg-indigo-100 dark:bg-indigo-900 mb-0">
+                                            <Layers className="text-indigo-600 dark:text-indigo-400 h-6 w-6" />
+                                        </div>
+                                        <span className="text-lg font-bold text-indigo-600 dark:text-indigo-400">GPU主导</span>
+                                    </div>
+                                    <h4 className="computeservices-card-title">实例类型分布</h4>
+                                    <p className="computeservices-card-desc mb-3">GPU/CPU/其他: 75/20/5%</p>
+                                    <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2 flex overflow-hidden">
+                                        <div className="bg-indigo-600 h-2" style={{ width: '75%' }} title="GPU"></div>
+                                        <div className="bg-blue-500 h-2" style={{ width: '20%' }} title="CPU"></div>
+                                        <div className="bg-gray-400 h-2" style={{ width: '5%' }} title="Other"></div>
                                     </div>
                                 </div>
                             </div>

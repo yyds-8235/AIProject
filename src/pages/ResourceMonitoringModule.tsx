@@ -213,7 +213,7 @@ export default function ResourceMonitoringModule() {
 
         <nav className="layout-sidebar-nav">
           <ul className="space-y-1">
-            <li>
+            {/* <li>
               <Link
                 to="/"
                 className="layout-sidebar-link layout-sidebar-link-inactive"
@@ -221,7 +221,7 @@ export default function ResourceMonitoringModule() {
                 <BarChart2 className="h-5 w-5 mr-3" />
                 {sidebarOpen && <span>仪表盘</span>}
               </Link>
-            </li>
+            </li> */}
             <li>
               <Link
                 to="/compute-power"

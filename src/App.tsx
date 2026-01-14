@@ -37,7 +37,7 @@ export default function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/" element={
           <ProtectedRoute>
-            <Home />
+            <ComputePowerModule />
           </ProtectedRoute>
         } />
         <Route path="/compute-power" element={

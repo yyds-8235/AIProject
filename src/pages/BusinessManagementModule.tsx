@@ -19,13 +19,13 @@ import '@/style/BusinessManagementModule.css';
 
 // 静态模拟数据（仅用于初始化）
 const initialTrainingJobs = [
-  { id: 1, name: "resnet-finetune-001", status: "运行中", progress: 65, duration: "5h 30m", type: "模型微调", model: "ResNet-50" },
-  { id: 2, name: "bert-training-002", status: "运行中", progress: 42, duration: "8h 15m", type: "模型训练", model: "BERT-Base" },
-  { id: 3, name: "gpt2-finetune-003", status: "已完成", progress: 100, duration: "12h 45m", type: "模型微调", model: "GPT-2" },
-  { id: 4, name: "cnn-training-004", status: "已失败", progress: 25, duration: "3h 20m", type: "模型训练", model: "VGG-16" },
-  { id: 5, name: "rnn-test-005", status: "等待中", progress: 0, duration: "0h 0m", type: "测试", model: "LSTM" },
-  { id: 6, name: "yolo-detection-006", status: "运行中", progress: 78, duration: "6h 20m", type: "目标检测", model: "YOLOv8" },
-  { id: 7, name: "transformer-nlp-007", status: "已完成", progress: 100, duration: "15h 10m", type: "模型训练", model: "Transformer" },
+  { id: 1, name: "resnet-finetune-001", status: "运行中", progress: 65, duration: "5h 30m", type: "模型微调", model: "DeepSeek-V3.1" },
+  { id: 2, name: "bert-training-002", status: "运行中", progress: 42, duration: "8h 15m", type: "模型训练", model: "Kimi-K2" },
+  { id: 3, name: "gpt2-finetune-003", status: "已完成", progress: 100, duration: "12h 45m", type: "模型微调", model: "Qwen-3" },
+  { id: 4, name: "cnn-training-004", status: "已失败", progress: 25, duration: "3h 20m", type: "模型训练", model: "Doubao" },
+  { id: 5, name: "rnn-test-005", status: "等待中", progress: 0, duration: "0h 0m", type: "测试", model: "Qwen-Plus" },
+  { id: 6, name: "yolo-detection-006", status: "运行中", progress: 78, duration: "6h 20m", type: "目标检测", model: "DeepSeek-R1" },
+  { id: 7, name: "transformer-nlp-007", status: "已完成", progress: 100, duration: "15h 10m", type: "模型训练", model: "GLM-4.7" },
 ];
 
 const initialInferenceServices = [
@@ -39,11 +39,11 @@ const initialInferenceServices = [
 ];
 
 const largeModelUsageData = [
-  { name: 'DeepSeek', value: 30 },
-  { name: 'Gemini', value: 25 },
-  { name: 'ChatGPT', value: 20 },
-  { name: 'Claude', value: 15 },
-  { name: 'Qwen', value: 10 },
+  { name: 'DeepSeek-V3.1', value: 30 },
+  { name: 'Doubao', value: 25 },
+  { name: 'Kimi-K2', value: 20 },
+  { name: 'GLM-4.7', value: 15 },
+  { name: 'Qwen-3', value: 10 },
 ];
 
 const modelTypesData = [
@@ -298,7 +298,7 @@ export default function BusinessManagementModule() {
 
         <nav className="layout-sidebar-nav">
           <ul className="space-y-1">
-            <li>
+            {/* <li>
               <Link
                 to="/"
                 className="layout-sidebar-link layout-sidebar-link-inactive"
@@ -306,7 +306,7 @@ export default function BusinessManagementModule() {
                 <BarChartIcon className="h-5 w-5 mr-3" />
                 {sidebarOpen && <span>仪表盘</span>}
               </Link>
-            </li>
+            </li> */}
             <li>
               <Link
                 to="/compute-power"

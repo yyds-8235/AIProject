@@ -168,7 +168,7 @@ export default function ComputePowerModule() {
 
         <nav className="layout-sidebar-nav">
           <ul className="space-y-1">
-            <li>
+            {/* <li>
               <Link
                 to="/"
                 className="layout-sidebar-link layout-sidebar-link-inactive"
@@ -176,7 +176,7 @@ export default function ComputePowerModule() {
                 <BarChart2 className="h-5 w-5 mr-3" />
                 {sidebarOpen && <span>仪表盘</span>}
               </Link>
-            </li>
+            </li> */}
             <li>
               <Link
                 to="/compute-power"
@@ -434,9 +434,9 @@ export default function ComputePowerModule() {
                       <th scope="col" className="computepower-th">
                         启动时间
                       </th>
-                      <th scope="col" className="computepower-th">
+                      {/* <th scope="col" className="computepower-th">
                         费用
-                      </th>
+                      </th> */}
                       <th scope="col" className="computepower-th text-right">
                         操作
                       </th>
@@ -488,11 +488,11 @@ export default function ComputePowerModule() {
                             <span className="text-sm text-gray-900 dark:text-white">{instance.startTime}</span>
                           </div>
                         </td>
-                        <td className="computepower-td">
+                        {/* <td className="computepower-td">
                           <div className="flex items-center">
                             <span className="text-sm text-gray-900 dark:text-white">{instance.cost}</span>
                           </div>
-                        </td>
+                        </td> */}
                         <td className="computepower-td text-right text-sm font-medium">
                           <div className="computepower-action-btn-group">
                             {loadingInstanceId === instance.id ? (
@@ -557,7 +557,7 @@ export default function ComputePowerModule() {
             </div>
 
             {/* 快速操作卡片 */}
-            <div className="computepower-services-card">
+            {/* <div className="computepower-services-card">
               <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-6">算力服务类型</h3>
               <div className="computepower-services-grid">
                 <div className="computepower-service-item">
@@ -614,7 +614,7 @@ export default function ComputePowerModule() {
                   </div>
                 </div>
               </div>
-            </div>
+            </div> */}
           </div>
         </main>
       </div>
