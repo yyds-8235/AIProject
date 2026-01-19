@@ -21,7 +21,7 @@ import '@/style/ResourceMonitoringModule.css';
 const serverListData = Array.from({ length: 25 }, (_, i) => ({
   id: i + 1,
   name: `server-${String(i + 1).padStart(2, '0')}`,
-  ip: `192.168.1.${101 + i}`,
+  ip: `10.110.1.${101 + i}`,
   status: i === 2 ? "警告" : i === 4 ? "故障" : "正常",
   cpuUsage: Math.floor(Math.random() * 100),
   memoryUsage: Math.floor(Math.random() * 100),

@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTheme } from '@/hooks/useTheme';
 import { useAuth } from '@/contexts/authContext';
 import {
     Server, Menu, Moon, Sun, LogOut, BarChart2, Cpu, Database, Zap,
     Activity, Layers, DollarSign, Clock, Shield, Trash2, Plus, Box,
-    AlertTriangle, CheckCircle, Search, RefreshCw, Eye, X
+    AlertTriangle, CheckCircle, Search, RefreshCw, Eye, X, UserPlus
 } from 'lucide-react';
 import '@/style/Layout.css';
 import '@/style/ComputeServicesModule.css';
@@ -50,6 +50,78 @@ export default function ComputeServicesModule() {
         fileSize: ''
     });
     const [isCreating, setIsCreating] = useState(false);
+
+    // State for user creation
+    const [isUserModalOpen, setIsUserModalOpen] = useState(false);
+    const [newAccount, setNewAccount] = useState({
+        username: '',
+        password: '',
+        totalCpu: '',
+        totalMemory: '',
+        totalHdd: ''
+    });
+    const [userList, setUserList] = useState<any[]>([]);
+
+    useEffect(() => {
+        const fetchUserList = async () => {
+            try {
+                const res = await fetch('/api/user/list');
+                const data = await res.json();
+                if (data.code === 200) {
+                    setUserList(data.data);
+                }
+            } catch (e) {
+                console.error("Failed to fetch user list", e);
+            }
+        };
+        fetchUserList();
+    }, []);
+
+    const refreshUserList = async () => {
+        try {
+            const res = await fetch('/api/user/list');
+            const data = await res.json();
+            if (data.code === 200) {
+                setUserList(data.data);
+            }
+        } catch (e) {
+            console.error("Failed to fetch user list", e);
+        }
+    };
+    const [isRegistering, setIsRegistering] = useState(false);
+
+    const handleCreateUser = async () => {
+        if (!newAccount.username || !newAccount.password) return;
+        setIsRegistering(true);
+        try {
+            const response = await fetch('/api/auth/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(newAccount)
+            });
+            if (response.ok) {
+                // toas is not imported, using alert or a sophisticated mechanism if available.
+                // The prompt didn't specify importing toast but the other files use 'sonner'.
+                // I will assume I can't easily add the import without checking if it's there.
+                // Actually, I can check imports. 'sonner' isn't imported in ComputeServicesModule.
+                // I'll stick to alert for now or just console.
+                alert('账号创建成功');
+                setIsUserModalOpen(false);
+                alert('账号创建成功');
+                setIsUserModalOpen(false);
+                setNewAccount({ username: '', password: '', totalCpu: '', totalMemory: '', totalHdd: '' });
+                refreshUserList();
+            } else {
+                const data = await response.json().catch(() => ({}));
+                alert(`创建失败: ${data.message || '未知错误'}`);
+            }
+        } catch (e) {
+            console.error(e);
+            alert('网络错误');
+        } finally {
+            setIsRegistering(false);
+        }
+    };
 
     const getStatusBadge = (status: string) => {
         switch (status) {
@@ -367,7 +439,7 @@ export default function ComputeServicesModule() {
                                         镜像制作、仓库管理、分发部署与安全扫描
                                     </p>
                                 </div>
-                                <div className="computeservices-header-actions">
+                                <div className="computeservices-header-actions flex space-x-3">
                                     <button
                                         onClick={() => setIsCreateModalOpen(true)}
                                         className="computeservices-create-btn"
@@ -488,202 +560,357 @@ export default function ComputeServicesModule() {
                             </div>
                         </div>
 
+                        {/* 用户列表服务 */}
+                        <div className="mt-8">
+                            <div className="computeservices-header-section mb-6">
+                                <div>
+                                    <h3 className="computeservices-title">用户资源列表</h3>
+                                    <p className="computeservices-subtitle">
+                                        查看和管理平台用户及其分配的计算资源
+                                    </p>
+                                </div>
+                                <div className="computeservices-header-actions">
+                                    <button
+                                        onClick={() => setIsUserModalOpen(true)}
+                                        className="computeservices-create-btn bg-indigo-600 hover:bg-indigo-700"
+                                    >
+                                        <UserPlus className="h-4 w-4 mr-2" />创建账号
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div className="computeservices-table-card">
+                                <div className="computeservices-table-header">
+                                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white">用户列表</h3>
+                                </div>
+                                <div className="computeservices-table-container">
+                                    <table className="computeservices-table">
+                                        <thead className="computeservices-thead">
+                                            <tr>
+                                                <th className="computeservices-th">用户名</th>
+                                                <th className="computeservices-th">CPU配额(卡)</th>
+                                                <th className="computeservices-th">CPU使用</th>
+                                                <th className="computeservices-th">内存配额(GB)</th>
+                                                <th className="computeservices-th">内存使用</th>
+                                                <th className="computeservices-th">硬盘配额(TB)</th>
+                                                <th className="computeservices-th">硬盘使用</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="computeservices-tbody">
+                                            {userList.map((u) => (
+                                                <tr key={u.id} className="computeservices-tr">
+                                                    <td className="computeservices-td">
+                                                        <div className="flex items-center">
+                                                            <UserPlus className="h-5 w-5 text-indigo-500 mr-2" />
+                                                            <span className="font-medium text-gray-900 dark:text-white">{u.username}</span>
+                                                        </div>
+                                                    </td>
+                                                    <td className="computeservices-td text-gray-900 dark:text-white">{u.totalCpu}</td>
+                                                    <td className="computeservices-td text-blue-500 font-medium">{u.usedCpu}</td>
+                                                    <td className="computeservices-td text-gray-900 dark:text-white">{u.totalMemory}</td>
+                                                    <td className="computeservices-td text-green-500 font-medium">{u.usedMemory}</td>
+                                                    <td className="computeservices-td text-gray-900 dark:text-white">{u.totalHdd}</td>
+                                                    <td className="computeservices-td text-purple-500 font-medium">{u.usedHdd}</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
                     </div>
                 </main>
-            </div>
+            </div >
 
             {/* 创建镜像模态框 */}
-            {isCreateModalOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-sm">
-                    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden transform transition-all scale-100">
-                        <div className="flex justify-between items-center p-6 border-b border-gray-200 dark:border-gray-700">
-                            <div>
-                                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">制作新镜像</h3>
-                                <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">配置并构建您的业务容器镜像</p>
-                            </div>
-                            <button
-                                onClick={() => setIsCreateModalOpen(false)}
-                                className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
-                            >
-                                <X className="h-5 w-5" />
-                            </button>
-                        </div>
-
-                        <div className="p-6 space-y-6 max-h-[70vh] overflow-y-auto">
-                            {/* 基础信息 */}
-                            <div className="grid grid-cols-2 gap-6">
-                                <div className="col-span-2">
-                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                                        <span className="text-red-500 mr-1">*</span>镜像名称
-                                    </label>
-                                    <input
-                                        type="text"
-                                        value={newImage.name}
-                                        onChange={(e) => setNewImage({ ...newImage, name: e.target.value })}
-                                        placeholder="例如: my-app-service"
-                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white"
-                                    />
-                                    <p className="mt-1 text-xs text-gray-500">仅支持小写字母、数字和连字符</p>
-                                </div>
-
+            {
+                isCreateModalOpen && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-sm">
+                        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden transform transition-all scale-100">
+                            <div className="flex justify-between items-center p-6 border-b border-gray-200 dark:border-gray-700">
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">标签 (Tag)</label>
-                                    <input
-                                        type="text"
-                                        value={newImage.tag}
-                                        onChange={(e) => setNewImage({ ...newImage, tag: e.target.value })}
-                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white"
-                                    />
+                                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white">制作新镜像</h3>
+                                    <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">配置并构建您的业务容器镜像</p>
                                 </div>
-
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">基础镜像</label>
-                                    <select
-                                        value={newImage.baseImage}
-                                        onChange={(e) => setNewImage({ ...newImage, baseImage: e.target.value })}
-                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white"
-                                    >
-                                        <option value="ubuntu:22.04">ubuntu:22.04</option>
-                                        <option value="alpine:3.18">alpine:3.18</option>
-                                        <option value="python:3.9-slim">python:3.9-slim</option>
-                                        <option value="node:18-alpine">node:18-alpine</option>
-                                        <option value="golang:1.20">golang:1.20</option>
-                                    </select>
-                                </div>
+                                <button
+                                    onClick={() => setIsCreateModalOpen(false)}
+                                    className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+                                >
+                                    <X className="h-5 w-5" />
+                                </button>
                             </div>
 
-                            {/* 构建源 */}
-                            <div className="border-t border-gray-200 dark:border-gray-700 pt-6">
-                                <h4 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">代码来源</h4>
-                                <div className="flex space-x-4 mb-4">
-                                    <label className="flex items-center space-x-2 cursor-pointer">
-                                        <input
-                                            type="radio"
-                                            checked={newImage.sourceType === 'git'}
-                                            onChange={() => setNewImage({ ...newImage, sourceType: 'git' })}
-                                            className="text-blue-600 focus:ring-blue-500"
-                                        />
-                                        <span className="text-sm text-gray-700 dark:text-gray-300">Git 仓库</span>
-                                    </label>
-                                    <label className="flex items-center space-x-2 cursor-pointer">
-                                        <input
-                                            type="radio"
-                                            checked={newImage.sourceType === 'upload'}
-                                            onChange={() => setNewImage({ ...newImage, sourceType: 'upload' })}
-                                            className="text-blue-600 focus:ring-blue-500"
-                                        />
-                                        <span className="text-sm text-gray-700 dark:text-gray-300">本地上传</span>
-                                    </label>
-                                </div>
-
-                                {newImage.sourceType === 'git' ? (
-                                    <div className="space-y-3">
+                            <div className="p-6 space-y-6 max-h-[70vh] overflow-y-auto">
+                                {/* 基础信息 */}
+                                <div className="grid grid-cols-2 gap-6">
+                                    <div className="col-span-2">
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                                            <span className="text-red-500 mr-1">*</span>镜像名称
+                                        </label>
                                         <input
                                             type="text"
-                                            value={newImage.sourceUrl}
-                                            onChange={(e) => setNewImage({ ...newImage, sourceUrl: e.target.value })}
-                                            placeholder="https://github.com/username/repository.git"
-                                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white font-mono text-sm"
+                                            value={newImage.name}
+                                            onChange={(e) => setNewImage({ ...newImage, name: e.target.value })}
+                                            placeholder="例如: my-app-service"
+                                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white"
                                         />
-                                        <div className="flex space-x-4">
+                                        <p className="mt-1 text-xs text-gray-500">仅支持小写字母、数字和连字符</p>
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">标签 (Tag)</label>
+                                        <input
+                                            type="text"
+                                            value={newImage.tag}
+                                            onChange={(e) => setNewImage({ ...newImage, tag: e.target.value })}
+                                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">基础镜像</label>
+                                        <select
+                                            value={newImage.baseImage}
+                                            onChange={(e) => setNewImage({ ...newImage, baseImage: e.target.value })}
+                                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white"
+                                        >
+                                            <option value="ubuntu:22.04">ubuntu:22.04</option>
+                                            <option value="alpine:3.18">alpine:3.18</option>
+                                            <option value="python:3.9-slim">python:3.9-slim</option>
+                                            <option value="node:18-alpine">node:18-alpine</option>
+                                            <option value="golang:1.20">golang:1.20</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                {/* 构建源 */}
+                                <div className="border-t border-gray-200 dark:border-gray-700 pt-6">
+                                    <h4 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">代码来源</h4>
+                                    <div className="flex space-x-4 mb-4">
+                                        <label className="flex items-center space-x-2 cursor-pointer">
                                             <input
-                                                type="text"
-                                                placeholder="Branch (default: main)"
-                                                className="w-1/3 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white text-sm"
+                                                type="radio"
+                                                checked={newImage.sourceType === 'git'}
+                                                onChange={() => setNewImage({ ...newImage, sourceType: 'git' })}
+                                                className="text-blue-600 focus:ring-blue-500"
                                             />
+                                            <span className="text-sm text-gray-700 dark:text-gray-300">Git 仓库</span>
+                                        </label>
+                                        <label className="flex items-center space-x-2 cursor-pointer">
+                                            <input
+                                                type="radio"
+                                                checked={newImage.sourceType === 'upload'}
+                                                onChange={() => setNewImage({ ...newImage, sourceType: 'upload' })}
+                                                className="text-blue-600 focus:ring-blue-500"
+                                            />
+                                            <span className="text-sm text-gray-700 dark:text-gray-300">本地上传</span>
+                                        </label>
+                                    </div>
+
+                                    {newImage.sourceType === 'git' ? (
+                                        <div className="space-y-3">
                                             <input
                                                 type="text"
-                                                placeholder="Dockerfile Path (default: ./Dockerfile)"
-                                                className="w-2/3 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white text-sm"
+                                                value={newImage.sourceUrl}
+                                                onChange={(e) => setNewImage({ ...newImage, sourceUrl: e.target.value })}
+                                                placeholder="https://github.com/username/repository.git"
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white font-mono text-sm"
+                                            />
+                                            <div className="flex space-x-4">
+                                                <input
+                                                    type="text"
+                                                    placeholder="Branch (default: main)"
+                                                    className="w-1/3 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white text-sm"
+                                                />
+                                                <input
+                                                    type="text"
+                                                    placeholder="Dockerfile Path (default: ./Dockerfile)"
+                                                    className="w-2/3 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white text-sm"
+                                                />
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <div className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-8 text-center bg-gray-50 dark:bg-gray-800/50">
+                                            <input
+                                                type="file"
+                                                id="file-upload"
+                                                className="hidden"
+                                                onChange={handleFileChange}
+                                                accept=".zip,.tar.gz"
+                                            />
+                                            {newImage.fileName ? (
+                                                <div className="flex flex-col items-center">
+                                                    <Box className="h-10 w-10 text-blue-500 mb-2" />
+                                                    <p className="text-sm font-medium text-gray-900 dark:text-white">{newImage.fileName}</p>
+                                                    <p className="text-xs text-gray-500">{newImage.fileSize}</p>
+                                                    <button
+                                                        onClick={() => setNewImage({ ...newImage, fileName: '', fileSize: '' })}
+                                                        className="mt-2 text-xs text-red-500 hover:text-red-600"
+                                                    >
+                                                        移除文件
+                                                    </button>
+                                                </div>
+                                            ) : (
+                                                <>
+                                                    <div className="text-gray-500 dark:text-gray-400 mb-2">拖拽文件到此处，或点击上传</div>
+                                                    <label
+                                                        htmlFor="file-upload"
+                                                        className="px-4 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md text-sm shadow-sm hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors cursor-pointer inline-block"
+                                                    >
+                                                        选择文件
+                                                    </label>
+                                                    <p className="mt-2 text-xs text-gray-400">支持 .zip, .tar.gz 格式</p>
+                                                </>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* 高级配置 */}
+                                <div className="border-t border-gray-200 dark:border-gray-700 pt-6">
+                                    <h4 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">构建配置</h4>
+                                    <div className="grid grid-cols-1 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">构建参数 (Build Args)</label>
+                                            <textarea
+                                                value={newImage.buildArgs}
+                                                onChange={(e) => setNewImage({ ...newImage, buildArgs: e.target.value })}
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white font-mono text-sm h-20"
+                                                placeholder="KEY=VALUE&#10;ANOTHER_KEY=VALUE"
                                             />
                                         </div>
-                                    </div>
-                                ) : (
-                                    <div className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-8 text-center bg-gray-50 dark:bg-gray-800/50">
-                                        <input
-                                            type="file"
-                                            id="file-upload"
-                                            className="hidden"
-                                            onChange={handleFileChange}
-                                            accept=".zip,.tar.gz"
-                                        />
-                                        {newImage.fileName ? (
-                                            <div className="flex flex-col items-center">
-                                                <Box className="h-10 w-10 text-blue-500 mb-2" />
-                                                <p className="text-sm font-medium text-gray-900 dark:text-white">{newImage.fileName}</p>
-                                                <p className="text-xs text-gray-500">{newImage.fileSize}</p>
-                                                <button
-                                                    onClick={() => setNewImage({ ...newImage, fileName: '', fileSize: '' })}
-                                                    className="mt-2 text-xs text-red-500 hover:text-red-600"
-                                                >
-                                                    移除文件
-                                                </button>
-                                            </div>
-                                        ) : (
-                                            <>
-                                                <div className="text-gray-500 dark:text-gray-400 mb-2">拖拽文件到此处，或点击上传</div>
-                                                <label
-                                                    htmlFor="file-upload"
-                                                    className="px-4 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md text-sm shadow-sm hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors cursor-pointer inline-block"
-                                                >
-                                                    选择文件
-                                                </label>
-                                                <p className="mt-2 text-xs text-gray-400">支持 .zip, .tar.gz 格式</p>
-                                            </>
-                                        )}
-                                    </div>
-                                )}
-                            </div>
 
-                            {/* 高级配置 */}
-                            <div className="border-t border-gray-200 dark:border-gray-700 pt-6">
-                                <h4 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">构建配置</h4>
-                                <div className="grid grid-cols-1 gap-4">
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">构建参数 (Build Args)</label>
-                                        <textarea
-                                            value={newImage.buildArgs}
-                                            onChange={(e) => setNewImage({ ...newImage, buildArgs: e.target.value })}
-                                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white font-mono text-sm h-20"
-                                            placeholder="KEY=VALUE&#10;ANOTHER_KEY=VALUE"
-                                        />
-                                    </div>
-
-                                    <div className="flex items-center space-x-2 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-100 dark:border-blue-800">
-                                        <input
-                                            type="checkbox"
-                                            id="autoScan"
-                                            checked={newImage.autoScan}
-                                            onChange={(e) => setNewImage({ ...newImage, autoScan: e.target.checked })}
-                                            className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-                                        />
-                                        <label htmlFor="autoScan" className="text-sm text-gray-700 dark:text-gray-300 cursor-pointer select-none">
-                                            构建完成后自动进行<span className="font-medium text-blue-600 dark:text-blue-400 mx-1">安全漏洞扫描</span>
-                                        </label>
+                                        <div className="flex items-center space-x-2 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-100 dark:border-blue-800">
+                                            <input
+                                                type="checkbox"
+                                                id="autoScan"
+                                                checked={newImage.autoScan}
+                                                onChange={(e) => setNewImage({ ...newImage, autoScan: e.target.checked })}
+                                                className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                                            />
+                                            <label htmlFor="autoScan" className="text-sm text-gray-700 dark:text-gray-300 cursor-pointer select-none">
+                                                构建完成后自动进行<span className="font-medium text-blue-600 dark:text-blue-400 mx-1">安全漏洞扫描</span>
+                                            </label>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
-                        </div>
 
-                        <div className="p-6 border-t border-gray-200 dark:border-gray-700 flex justify-end space-x-3 bg-gray-50 dark:bg-gray-800/50">
-                            <button
-                                onClick={() => setIsCreateModalOpen(false)}
-                                className="px-4 py-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
-                            >
-                                取消
-                            </button>
-                            <button
-                                onClick={handleCreateImage}
-                                disabled={isCreating}
-                                className={`px-6 py-2 bg-blue-600 text-white rounded-lg transition-colors shadow-md flex items-center ${isCreating ? 'opacity-70 cursor-not-allowed' : 'hover:bg-blue-700'}`}
-                            >
-                                {isCreating && <RefreshCw className="h-4 w-4 mr-2 animate-spin" />}
-                                {isCreating ? '正在构建...' : '开始构建'}
-                            </button>
+                            <div className="p-6 border-t border-gray-200 dark:border-gray-700 flex justify-end space-x-3 bg-gray-50 dark:bg-gray-800/50">
+                                <button
+                                    onClick={() => setIsCreateModalOpen(false)}
+                                    className="px-4 py-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
+                                >
+                                    取消
+                                </button>
+                                <button
+                                    onClick={handleCreateImage}
+                                    disabled={isCreating}
+                                    className={`px-6 py-2 bg-blue-600 text-white rounded-lg transition-colors shadow-md flex items-center ${isCreating ? 'opacity-70 cursor-not-allowed' : 'hover:bg-blue-700'}`}
+                                >
+                                    {isCreating && <RefreshCw className="h-4 w-4 mr-2 animate-spin" />}
+                                    {isCreating ? '正在构建...' : '开始构建'}
+                                </button>
+                            </div>
                         </div>
                     </div>
-                </div>
-            )}
-        </div>
+                )
+            }
+
+            {/* 创建用户模态框 */}
+            {
+                isUserModalOpen && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-sm">
+                        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-sm overflow-hidden transform transition-all scale-100">
+                            <div className="flex justify-between items-center p-6 border-b border-gray-200 dark:border-gray-700">
+                                <div>
+                                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white">创建新账号</h3>
+                                </div>
+                                <button
+                                    onClick={() => setIsUserModalOpen(false)}
+                                    className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+                                >
+                                    <X className="h-5 w-5" />
+                                </button>
+                            </div>
+                            <div className="p-6 space-y-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                                        用户名
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={newAccount.username}
+                                        onChange={(e) => setNewAccount({ ...newAccount, username: e.target.value })}
+                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                                        密码
+                                    </label>
+                                    <input
+                                        type="password"
+                                        value={newAccount.password}
+                                        onChange={(e) => setNewAccount({ ...newAccount, password: e.target.value })}
+                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                                        分配CPU(卡)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        value={newAccount.totalCpu}
+                                        onChange={(e) => setNewAccount({ ...newAccount, totalCpu: e.target.value })}
+                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                                        分配内存(GB)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        value={newAccount.totalMemory}
+                                        onChange={(e) => setNewAccount({ ...newAccount, totalMemory: e.target.value })}
+                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                                        分配硬盘(TB)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        value={newAccount.totalHdd}
+                                        onChange={(e) => setNewAccount({ ...newAccount, totalHdd: e.target.value })}
+                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white"
+                                    />
+                                </div>
+                            </div>
+                            <div className="p-6 border-t border-gray-200 dark:border-gray-700 flex justify-end space-x-3 bg-gray-50 dark:bg-gray-800/50">
+                                <button
+                                    onClick={() => setIsUserModalOpen(false)}
+                                    className="px-4 py-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
+                                >
+                                    取消
+                                </button>
+                                <button
+                                    onClick={handleCreateUser}
+                                    disabled={isRegistering}
+                                    className={`px-6 py-2 bg-indigo-600 text-white rounded-lg transition-colors shadow-md flex items-center ${isRegistering ? 'opacity-70 cursor-not-allowed' : 'hover:bg-indigo-700'}`}
+                                >
+                                    {isRegistering && <RefreshCw className="h-4 w-4 mr-2 animate-spin" />}
+                                    {isRegistering ? '提交中...' : '确认创建'}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )
+            }
+        </div >
     );
 }

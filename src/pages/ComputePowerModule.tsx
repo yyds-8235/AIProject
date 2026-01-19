@@ -11,6 +11,7 @@ import {
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { useAuth } from '@/contexts/authContext';
 import { useNavigate } from 'react-router-dom';
+import { useEffect } from 'react';
 import '@/style/Layout.css';
 import '@/style/ComputePowerModule.css';
 
@@ -36,6 +37,7 @@ const gpuUsageData = [
 
 export default function ComputePowerModule() {
   const { theme, toggleTheme } = useTheme();
+  const { user, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [selectedInstance, setSelectedInstance] = useState<number | null>(null);
   const [instances, setInstances] = useState(computeInstancesData);
@@ -66,6 +68,31 @@ export default function ComputePowerModule() {
     memory: '16GB',
     storage: '100GB'
   });
+
+  const [resourceInfo, setResourceInfo] = useState<{
+    totalCpu: string;
+    usedCpu: string;
+    totalMemory: string;
+    usedMemory: string;
+    totalHdd: string;
+    usedHdd: string;
+  } | null>(null);
+
+  useEffect(() => {
+    const fetchResourceInfo = async () => {
+      try {
+        const username = user?.account || 'zhangsan';
+        const res = await fetch(`/api/user/info?username=${username}`);
+        const data = await res.json();
+        if (data.code === 200) {
+          setResourceInfo(data.data);
+        }
+      } catch (error) {
+        console.error("Failed to fetch resource info", error);
+      }
+    };
+    fetchResourceInfo();
+  }, [user]);
 
   const handleCreateInstance = () => {
     const id = Math.max(...instances.map(i => i.id)) + 1;
@@ -125,8 +152,6 @@ export default function ComputePowerModule() {
     }, 1500);
   };
 
-  // 模拟用户信息
-  const { user, logout } = useAuth();
   const navigate = useNavigate();
 
   const handleLogout = () => {
@@ -290,18 +315,20 @@ export default function ComputePowerModule() {
                 <div className="computepower-stat-header">
                   <div>
                     <p className="text-sm font-medium text-gray-500 dark:text-gray-400">总GPU卡数</p>
-                    <h3 className="computepower-stat-value">64</h3>
+                    <h3 className="computepower-stat-value">{resourceInfo ? resourceInfo.totalCpu : '64'}</h3>
                   </div>
                   <div className="computepower-stat-icon-wrapper bg-blue-100 dark:bg-blue-900">
                     <Cpu className="h-6 w-6 text-blue-600 dark:text-blue-400" />
                   </div>
                 </div>
                 <div className="computepower-stat-progress-bg">
-                  <div className="computepower-stat-progress-fill bg-blue-600" style={{ width: '68%' }}></div>
+                  <div className="computepower-stat-progress-fill bg-blue-600" style={{ width: resourceInfo ? `${(Number(resourceInfo.usedCpu) / Number(resourceInfo.totalCpu)) * 100}%` : '68%' }}></div>
                 </div>
                 <div className="computepower-stat-footer">
-                  <span className="computepower-stat-text">已使用: 44卡</span>
-                  <span className="computepower-stat-text-highlight text-blue-600 dark:text-blue-400">可用: 20卡</span>
+                  <span className="computepower-stat-text">已使用: {resourceInfo ? resourceInfo.usedCpu : '44'}卡</span>
+                  <span className="computepower-stat-text-highlight text-blue-600 dark:text-blue-400">
+                    可用: {resourceInfo ? Number(resourceInfo.totalCpu) - Number(resourceInfo.usedCpu) : '20'}卡
+                  </span>
                 </div>
               </div>
 
@@ -309,18 +336,20 @@ export default function ComputePowerModule() {
                 <div className="computepower-stat-header">
                   <div>
                     <p className="text-sm font-medium text-gray-500 dark:text-gray-400">总内存</p>
-                    <h3 className="computepower-stat-value">1.28TB</h3>
+                    <h3 className="computepower-stat-value">{resourceInfo ? resourceInfo.totalMemory + 'GB' : '1.28TB'}</h3>
                   </div>
                   <div className="computepower-stat-icon-wrapper bg-green-100 dark:bg-green-900">
                     <Database className="h-6 w-6 text-green-600 dark:text-green-400" />
                   </div>
                 </div>
                 <div className="computepower-stat-progress-bg">
-                  <div className="computepower-stat-progress-fill bg-green-600" style={{ width: '45%' }}></div>
+                  <div className="computepower-stat-progress-fill bg-green-600" style={{ width: resourceInfo ? `${(Number(resourceInfo.usedMemory) / Number(resourceInfo.totalMemory)) * 100}%` : '45%' }}></div>
                 </div>
                 <div className="computepower-stat-footer">
-                  <span className="computepower-stat-text">已使用: 576GB</span>
-                  <span className="computepower-stat-text-highlight text-green-600 dark:text-green-400">可用: 704GB</span>
+                  <span className="computepower-stat-text">已使用: {resourceInfo ? resourceInfo.usedMemory + 'GB' : '576GB'}</span>
+                  <span className="computepower-stat-text-highlight text-green-600 dark:text-green-400">
+                    可用: {resourceInfo ? Number(resourceInfo.totalMemory) - Number(resourceInfo.usedMemory) + 'GB' : '704GB'}
+                  </span>
                 </div>
               </div>
 
@@ -328,18 +357,20 @@ export default function ComputePowerModule() {
                 <div className="computepower-stat-header">
                   <div>
                     <p className="text-sm font-medium text-gray-500 dark:text-gray-400">总存储</p>
-                    <h3 className="computepower-stat-value">100TB</h3>
+                    <h3 className="computepower-stat-value">{resourceInfo ? resourceInfo.totalHdd + 'TB' : '100TB'}</h3>
                   </div>
                   <div className="computepower-stat-icon-wrapper bg-purple-100 dark:bg-purple-900">
                     <HardDrive className="h-6 w-6 text-purple-600 dark:text-purple-400" />
                   </div>
                 </div>
                 <div className="computepower-stat-progress-bg">
-                  <div className="computepower-stat-progress-fill bg-purple-600" style={{ width: '72%' }}></div>
+                  <div className="computepower-stat-progress-fill bg-purple-600" style={{ width: resourceInfo ? `${(Number(resourceInfo.usedHdd) / Number(resourceInfo.totalHdd)) * 100}%` : '72%' }}></div>
                 </div>
                 <div className="computepower-stat-footer">
-                  <span className="computepower-stat-text">已使用: 72TB</span>
-                  <span className="computepower-stat-text-highlight text-purple-600 dark:text-purple-400">可用: 28TB</span>
+                  <span className="computepower-stat-text">已使用: {resourceInfo ? resourceInfo.usedHdd + 'TB' : '72TB'}</span>
+                  <span className="computepower-stat-text-highlight text-purple-600 dark:text-purple-400">
+                    可用: {resourceInfo ? Number(resourceInfo.totalHdd) - Number(resourceInfo.usedHdd) + 'TB' : '28TB'}
+                  </span>
                 </div>
               </div>
 

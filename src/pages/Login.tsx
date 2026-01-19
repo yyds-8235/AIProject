@@ -16,24 +16,67 @@ export default function Login() {
     const { login } = useAuth();
     const navigate = useNavigate();
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!formData.account || !formData.password) {
             toast.error('请输入账号和密码');
             return;
         }
 
-        // 简单模拟登录逻辑
-        const user: User = {
-            account: formData.account,
-            role: role
-        };
+        if (role === 'admin' && formData.account !== 'admin') {
+            toast.error('用户不存在');
+            return;
+        }
 
-        login(user);
-        toast.success('登录成功', {
-            description: `欢迎回来，${role === 'admin' ? '管理员' : '用户'} ${formData.account}`
-        });
-        navigate('/');
+        try {
+            const response = await fetch('/api/auth/login', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    username: formData.account,
+                    password: formData.password
+                })
+            });
+
+
+            if (response.ok) {
+                const result = await response.json().catch(() => ({}));
+                console.log(result);
+
+                if (result.code === 200) {
+                    // Login Logic
+                    // User data might be in result.data, or if data is null (as per user snippet), we use formData
+                    const responseData = result.data || {};
+
+                    const user: User = {
+                        account: responseData.username || formData.account,
+                        // If backend returns role use it, otherwise use the role selected in UI
+                        role: (responseData.role === 'admin' || responseData.role === 'user') ? responseData.role : role
+                    };
+
+                    login(user);
+                    toast.success('登录成功', {
+                        description: `欢迎回来，${user.role === 'admin' ? '管理员' : '用户'} ${user.account}`
+                    });
+                    navigate('/');
+                } else {
+                    toast.error('登录失败', {
+                        description: result.msg || result.message || '账号或密码错误'
+                    });
+                }
+            } else {
+                toast.error('请求失败', {
+                    description: `服务器响应错误: ${response.status}`
+                });
+            }
+        } catch (error) {
+            console.error('Auth error:', error);
+            toast.error('网络错误', {
+                description: '无法连接到服务器，请通过F12检查网络请求'
+            });
+        }
     };
 
     return (
