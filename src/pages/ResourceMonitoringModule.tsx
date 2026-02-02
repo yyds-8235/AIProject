@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useTheme } from '@/hooks/useTheme';
 import {
@@ -6,7 +6,7 @@ import {
   MoreVertical, Settings, Menu, User, Bell, HelpCircle,
   Moon, Sun, AlertTriangle, HardDrive, Network, Thermometer,
   Activity, Power, CheckCircle, XCircle, RefreshCw, Download, ChevronRight, LogOut,
-  BarChart2
+  BarChart2, ChevronLeft
 } from 'lucide-react';
 import {
   AreaChart, Area, PieChart, Pie, Cell,
@@ -17,18 +17,46 @@ import { useNavigate } from 'react-router-dom';
 import '@/style/Layout.css';
 import '@/style/ResourceMonitoringModule.css';
 
-// 模拟数据
-const serverListData = Array.from({ length: 25 }, (_, i) => ({
-  id: i + 1,
-  name: `server-${String(i + 1).padStart(2, '0')}`,
-  ip: `10.110.1.${101 + i}`,
-  status: i === 2 ? "警告" : i === 4 ? "故障" : "正常",
-  cpuUsage: Math.floor(Math.random() * 100),
-  memoryUsage: Math.floor(Math.random() * 100),
-  diskUsage: Math.floor(Math.random() * 100),
-  temperature: Math.floor(Math.random() * 40) + 30,
-  uptime: `${Math.floor(Math.random() * 50)}天`
-}));
+interface ClusterServer {
+  id: number;
+  name: string;
+  ip: string;
+  status: string;
+  cpuUsage: number;
+  memoryUsage: number;
+  diskUsage: number;
+  temperature: number;
+  uptime: string;
+}
+
+interface StoragePool {
+  id: number;
+  name: string;
+  totalCapacity: number;
+  primaryUsed: number;
+  replicaUsed: number;
+  type: string;
+  expiryDays?: number;
+  expiryHours?: number;
+  timerActive?: boolean;
+}
+
+interface BareMetalServer {
+  id: string;
+  name: string;
+  bmcIp: string;
+  sn: string;
+  model: string;
+  os: string;
+  raid: string;
+  status: string;
+  powerStatus: string;
+  health: string;
+  cpuTemp: number;
+  cpuUsage: number;
+  memUsage: number;
+  loading?: boolean;
+}
 
 const alertData = [
   { id: 1, type: "温度过高", server: "server-03", time: "5分钟前", level: "警告" },
@@ -37,56 +65,90 @@ const alertData = [
   { id: 4, type: "网络流量异常", server: "server-02", time: "2小时前", level: "警告" },
 ];
 
-// 裸金属服务器模拟数据
-const initialBareMetalServers = [
-  { id: 'bm-01', name: 'BM-Node-001', bmcIp: '10.0.1.101', sn: 'SN20230101001', model: 'Dell PowerEdge R750', os: 'Ubuntu 22.04 LTS', raid: 'RAID 5', status: 'running', powerStatus: 'on', health: 'normal', cpuTemp: 42, cpuUsage: 35, memUsage: 60, loading: false },
-  { id: 'bm-02', name: 'BM-Node-002', bmcIp: '10.0.1.102', sn: 'SN20230101002', model: 'HPE ProLiant DL380', os: 'CentOS 7.9', raid: 'RAID 1', status: 'running', powerStatus: 'on', health: 'warning', cpuTemp: 78, cpuUsage: 85, memUsage: 45, loading: false },
-  { id: 'bm-03', name: 'BM-Node-003', bmcIp: '10.0.1.103', sn: 'SN20230101003', model: 'Lenovo ThinkSystem SR650', os: 'Ubuntu 22.04 LTS', raid: 'Unconfigured', status: 'stopped', powerStatus: 'off', health: 'normal', cpuTemp: 0, cpuUsage: 0, memUsage: 0, loading: false },
-  { id: 'bm-04', name: 'BM-Node-004', bmcIp: '10.0.1.104', sn: 'SN20230101004', model: 'Dell PowerEdge R750', os: 'Windows Server 2019', raid: 'RAID 10', status: 'installing', powerStatus: 'on', health: 'normal', cpuTemp: 55, cpuUsage: 20, memUsage: 15, loading: false },
-  { id: 'bm-05', name: 'BM-Node-005', bmcIp: '10.0.1.105', sn: 'SN20230101005', model: 'Inspur NF5280M6', os: 'Ubuntu 20.04 LTS', raid: 'RAID 5', status: 'error', powerStatus: 'on', health: 'critical', cpuTemp: 85, cpuUsage: 10, memUsage: 10, loading: false },
-];
-
-const performanceData = [
-  { time: '00:00', cpu: 40, memory: 35, network: 20 },
-  { time: '03:00', cpu: 25, memory: 30, network: 10 },
-  { time: '06:00', cpu: 30, memory: 32, network: 15 },
-  { time: '09:00', cpu: 65, memory: 58, network: 55 },
-  { time: '12:00', cpu: 75, memory: 62, network: 65 },
-  { time: '15:00', cpu: 70, memory: 60, network: 60 },
-  { time: '18:00', cpu: 60, memory: 55, network: 50 },
-  { time: '21:00', cpu: 45, memory: 45, network: 30 },
-];
-
-const initialStorageData = [
-  { name: 'SSD存储池A', total: 100, used: 75 },
-  { name: 'SSD存储池B', total: 100, used: 45 },
-  { name: 'HDD存储池A', total: 500, used: 320 },
-  { name: 'HDD存储池B', total: 500, used: 220 },
-];
-
 export default function ResourceMonitoringModule() {
   const { theme, toggleTheme } = useTheme();
-  const [storageList, setStorageList] = useState(initialStorageData);
-
-  // 副本状态管理
+  const [serverList, setServerList] = useState<ClusterServer[]>([]);
+  const [totalServers, setTotalServers] = useState(0);
+  const [storageList, setStorageList] = useState<StoragePool[]>([]);
+  const [bareMetalList, setBareMetalList] = useState<BareMetalServer[]>([]);
   const [showReplicas, setShowReplicas] = useState(false);
-  const [replicaList, setReplicaList] = useState(initialStorageData.map(s => ({
-    ...s,
-    name: `${s.name} 副本`,
-    expiryDays: Math.floor(Math.random() * 30) + 1,
-    expiryHours: Math.floor(Math.random() * 24),
-    timerActive: true
-  })));
+  const [activeTab, setActiveTab] = useState<'monitoring' | 'bare-metal'>('monitoring');
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 5;
+  const totalPages = Math.ceil(totalServers / itemsPerPage);
 
-  const toggleReplicaTimer = (index: number) => {
-    const newList = [...replicaList];
-    newList[index].timerActive = !newList[index].timerActive;
-    setReplicaList(newList);
+  const [currentBareMetalPage, setCurrentBareMetalPage] = useState(1);
+  const bareMetalItemsPerPage = 5;
+
+  const indexOfLastBareMetal = currentBareMetalPage * bareMetalItemsPerPage;
+  const indexOfFirstBareMetal = indexOfLastBareMetal - bareMetalItemsPerPage;
+  const currentBareMetalList = bareMetalList.slice(indexOfFirstBareMetal, indexOfLastBareMetal);
+  const totalBareMetalPages = Math.ceil(bareMetalList.length / bareMetalItemsPerPage);
+
+  const handleBareMetalPageChange = (page: number) => {
+    setCurrentBareMetalPage(page);
   };
 
-  // 裸金属纳管状态
-  const [activeTab, setActiveTab] = useState<'monitoring' | 'bare-metal'>('monitoring');
-  const [bareMetalList, setBareMetalList] = useState(initialBareMetalServers);
+  useEffect(() => {
+    if (currentBareMetalPage > totalBareMetalPages && totalBareMetalPages > 0) {
+      setCurrentBareMetalPage(totalBareMetalPages);
+    }
+  }, [totalBareMetalPages, currentBareMetalPage]);
+
+  const fetchClusterServers = async () => {
+    try {
+      const res = await fetch(`/api/cluster/server/list?pageNum=${currentPage}&pageSize=${itemsPerPage}`);
+      const result = await res.json();
+      if (result.code === 200) {
+        setServerList(result.data.records);
+        setTotalServers(result.data.total);
+      }
+    } catch (error) {
+      console.error("Failed to fetch cluster servers", error);
+    }
+  };
+
+  const fetchStorageOverview = async () => {
+    try {
+      const res = await fetch('/api/storage/overview');
+      const result = await res.json();
+      if (result.code === 200) {
+        const enhancedData = result.data.map((item: any) => ({
+          ...item,
+          expiryDays: Math.floor(Math.random() * 30) + 1,
+          expiryHours: Math.floor(Math.random() * 24),
+          timerActive: true
+        }));
+        setStorageList(enhancedData);
+      }
+    } catch (error) {
+      console.error("Failed to fetch storage overview", error);
+    }
+  };
+
+  const fetchBareMetalServers = async () => {
+    try {
+      // For now we still simulate fetching user list but we can support server-side pagination later
+      // The prompt asks to add pagination logic similar to ComputeServicesModule which did client-side pagination for images
+      const res = await fetch('/api/bare-metal/list');
+      const result = await res.json();
+      if (result.code === 200) {
+        setBareMetalList(result.data);
+      }
+    } catch (error) {
+      console.error("Failed to fetch bare metal servers", error);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'monitoring') {
+      fetchClusterServers();
+      fetchStorageOverview();
+    } else {
+      fetchBareMetalServers();
+    }
+  }, [activeTab, currentPage]);
+
   const [selectedServer, setSelectedServer] = useState<any>(null);
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
   const [installConfig, setInstallConfig] = useState({ os: 'Ubuntu 22.04 LTS', raid: 'RAID 5', hostname: '', password: '' });
@@ -99,17 +161,15 @@ export default function ResourceMonitoringModule() {
   };
 
   const handleInstallSubmit = () => {
-    // 模拟提交安装任务
-    const updatedList = bareMetalList.map(s =>
+    // 根据用户要求，目前暂无安装接口，保留模拟逻辑
+    setBareMetalList(prev => prev.map(s =>
       s.id === selectedServer.id ? { ...s, status: 'installing', os: 'Installing...', raid: installConfig.raid } : s
-    );
-    setBareMetalList(updatedList);
+    ));
     setIsInstallModalOpen(false);
+
     // 模拟安装完成
     setTimeout(() => {
-      setBareMetalList(prev => prev.map(s =>
-        s.id === selectedServer.id ? { ...s, status: 'running', os: installConfig.os } : s
-      ));
+      fetchBareMetalServers();
     }, 5000);
   };
 
@@ -118,43 +178,33 @@ export default function ResourceMonitoringModule() {
     setIsDetailModalOpen(true);
   };
 
-  const startServer = (id: string) => {
-    // 设置为加载中状态
+  const togglePower = async (id: string, currentStatus: string) => {
+    const action = currentStatus === 'on' ? 'off' : 'on';
     setBareMetalList(prev => prev.map(s => s.id === id ? { ...s, loading: true } : s));
-
-    // 模拟5秒启动过程
-    setTimeout(() => {
-      setBareMetalList(prev => prev.map(s =>
-        s.id === id ? { ...s, status: 'running', powerStatus: 'on', loading: false } : s
-      ));
-    }, 5000);
-  };
-
-  const stopServer = (id: string) => {
-    // 设置为加载中状态
-    setBareMetalList(prev => prev.map(s => s.id === id ? { ...s, loading: true } : s));
-
-    // 模拟5秒关机过程
-    setTimeout(() => {
-      setBareMetalList(prev => prev.map(s =>
-        s.id === id ? { ...s, status: 'stopped', powerStatus: 'off', loading: false } : s
-      ));
-    }, 5000);
+    try {
+      const res = await fetch(`/api/bare-metal/power/${id}?action=${action}`, { method: 'POST' });
+      const result = await res.json();
+      if (result.code === 200) {
+        fetchBareMetalServers();
+      } else {
+        alert(result.message || "操作失败");
+        setBareMetalList(prev => prev.map(s => s.id === id ? { ...s, loading: false } : s));
+      }
+    } catch (error) {
+      console.error("Power control failed", error);
+      setBareMetalList(prev => prev.map(s => s.id === id ? { ...s, loading: false } : s));
+    }
   };
 
 
 
   const [sidebarOpen, setSidebarOpen] = useState(true);
 
-  // Pagination state
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 5;
-  const totalPages = Math.ceil(serverListData.length / itemsPerPage);
-
-  const currentServers = serverListData.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage
-  );
+  const toggleReplicaTimer = (id: number) => {
+    setStorageList(prev => prev.map(item =>
+      item.id === id ? { ...item, timerActive: !item.timerActive } : item
+    ));
+  };
 
   const handlePageChange = (page: number) => {
     if (page >= 1 && page <= totalPages) {
@@ -410,26 +460,25 @@ export default function ResourceMonitoringModule() {
                   </div>
                 </div>
 
-                {/* 性能监控图表 */}
+                {/* 性能监控图表 - 保持模拟数据展示趋势 */}
                 <div className="resource-chart-card">
                   <div className="resource-chart-header">
                     <h3 className="resource-chart-title">集群性能监控</h3>
-                    <div className="resource-chart-actions-group">
-                      <button className="resource-chart-action-btn">
-                        今日
-                      </button>
-                      <button className="resource-chart-action-btn">
-                        本周
-                      </button>
-                      <button className="resource-chart-action-btn">
-                        本月
-                      </button>
-                    </div>
+
                   </div>
                   <div className="h-80">
                     <ResponsiveContainer width="100%" height="100%">
                       <AreaChart
-                        data={performanceData}
+                        data={[
+                          { time: '00:00', cpu: 40, memory: 35, network: 20 },
+                          { time: '03:00', cpu: 25, memory: 30, network: 10 },
+                          { time: '06:00', cpu: 30, memory: 32, network: 15 },
+                          { time: '09:00', cpu: 65, memory: 58, network: 55 },
+                          { time: '12:00', cpu: 75, memory: 62, network: 65 },
+                          { time: '15:00', cpu: 70, memory: 60, network: 60 },
+                          { time: '18:00', cpu: 60, memory: 55, network: 50 },
+                          { time: '21:00', cpu: 45, memory: 45, network: 30 },
+                        ]}
                         margin={{ top: 10, right: 30, left: 0, bottom: 0 }}
                       >
                         <CartesianGrid strokeDasharray="3 3" stroke={theme === 'dark' ? '#374151' : '#e5e7eb'} />
@@ -489,7 +538,7 @@ export default function ResourceMonitoringModule() {
                           </tr>
                         </thead>
                         <tbody className="resource-tbody">
-                          {currentServers.map((server) => (
+                          {serverList.map((server) => (
                             <tr key={server.id} className="resource-tr">
                               <td className="resource-td">
                                 <div className="resource-td-name">{server.name}</div>
@@ -550,7 +599,7 @@ export default function ResourceMonitoringModule() {
                     <div className="resource-pagination-footer">
                       <div className="resource-pagination-content">
                         <div className="resource-pagination-text">
-                          显示 {Math.min((currentPage - 1) * itemsPerPage + 1, serverListData.length)} 到 {Math.min(currentPage * itemsPerPage, serverListData.length)} 条，共 {serverListData.length} 条
+                          显示 {Math.min((currentPage - 1) * itemsPerPage + 1, totalServers)} 到 {Math.min(currentPage * itemsPerPage, totalServers)} 条，共 {totalServers} 条
                         </div>
                         <div className="resource-pagination-controls">
                           <button
@@ -602,39 +651,45 @@ export default function ResourceMonitoringModule() {
                     </div>
 
                     <div className="resource-storage-content">
-                      {(showReplicas ? replicaList : storageList).map((storage: any, index: number) => (
-                        <div key={index} className="resource-storage-item">
-                          <div className="resource-storage-item-header">
-                            <h4 className="resource-storage-name">{storage.name}</h4>
-                            {showReplicas ? (
-                              <div className="flex items-center space-x-3">
-                                <span className={`text-xs ${storage.timerActive ? 'text-amber-600 dark:text-amber-500' : 'text-gray-400'}`}>
-                                  {storage.timerActive ? `${storage.expiryDays}天${storage.expiryHours}小时后到期` : '计时暂停'}
-                                </span>
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    toggleReplicaTimer(index);
-                                  }}
-                                  title={storage.timerActive ? "暂停计时" : "恢复计时"}
-                                  className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${storage.timerActive ? 'bg-purple-600' : 'bg-gray-200 dark:bg-gray-700'}`}
-                                >
-                                  <span
-                                    aria-hidden="true"
-                                    className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${storage.timerActive ? 'translate-x-4' : 'translate-x-0'}`}
-                                  />
-                                </button>
-                              </div>
-                            ) : (
-                              <span className="resource-storage-value">{storage.used}TB / {storage.total}TB</span>
-                            )}
+                      {storageList.map((storage, index) => {
+                        const used = showReplicas ? storage.replicaUsed : storage.primaryUsed;
+                        const usagePercent = (used / storage.totalCapacity) * 100;
+                        return (
+                          <div key={index} className="resource-storage-item">
+                            <div className="resource-storage-item-header">
+                              <h4 className="resource-storage-name">
+                                {storage.name} {showReplicas && <span className="text-purple-500">(副本)</span>}
+                              </h4>
+                              {showReplicas ? (
+                                <div className="flex items-center space-x-3">
+                                  <span className={`text-xs ${storage.timerActive ? 'text-amber-600 dark:text-amber-500' : 'text-gray-400'}`}>
+                                    {storage.timerActive ? `${storage.expiryDays}天${storage.expiryHours}小时后到期` : '计时暂停'}
+                                  </span>
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      toggleReplicaTimer(storage.id);
+                                    }}
+                                    title={storage.timerActive ? "暂停计时" : "恢复计时"}
+                                    className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${storage.timerActive ? 'bg-purple-600' : 'bg-gray-200 dark:bg-gray-700'}`}
+                                  >
+                                    <span
+                                      aria-hidden="true"
+                                      className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${storage.timerActive ? 'translate-x-4' : 'translate-x-0'}`}
+                                    />
+                                  </button>
+                                </div>
+                              ) : (
+                                <span className="resource-storage-value">{used}TB / {storage.totalCapacity}TB</span>
+                              )}
+                            </div>
+                            <div className="resource-storage-bar-bg">
+                              <div className={`resource-storage-bar-fill ${getUsageClass(usagePercent)}`}
+                                style={{ width: `${usagePercent}%` }}></div>
+                            </div>
                           </div>
-                          <div className="resource-storage-bar-bg">
-                            <div className={`resource-storage-bar-fill ${getUsageClass((storage.used / storage.total) * 100)}`}
-                              style={{ width: `${(storage.used / storage.total) * 100}%` }}></div>
-                          </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
@@ -659,7 +714,7 @@ export default function ResourceMonitoringModule() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-                        {bareMetalList.map((server) => (
+                        {currentBareMetalList.map((server) => (
                           <tr key={server.id} className="hover:bg-gray-50 dark:hover:bg-gray-750 transition-colors">
                             <td className="px-6 py-4">
                               <div className="flex items-center">
@@ -749,7 +804,7 @@ export default function ResourceMonitoringModule() {
                                 </button>
                                 {server.powerStatus === 'off' ? (
                                   <button
-                                    onClick={() => startServer(server.id)}
+                                    onClick={() => togglePower(server.id, 'off')}
                                     disabled={server.loading}
                                     className={`p-2 rounded-lg transition-colors ${server.loading
                                       ? 'text-gray-400 cursor-wait bg-gray-50 dark:bg-gray-700/50'
@@ -760,7 +815,7 @@ export default function ResourceMonitoringModule() {
                                   </button>
                                 ) : (
                                   <button
-                                    onClick={() => stopServer(server.id)}
+                                    onClick={() => togglePower(server.id, 'on')}
                                     disabled={server.loading}
                                     className={`p-2 rounded-lg transition-colors ${server.loading
                                       ? 'text-gray-400 cursor-wait bg-gray-50 dark:bg-gray-700/50'
@@ -777,10 +832,47 @@ export default function ResourceMonitoringModule() {
                       </tbody>
                     </table>
                   </div>
+
+                  {/* Bare Metal Pagination Controls */}
+                  <div className="px-6 py-4 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between bg-white dark:bg-gray-800">
+                    <div className="text-sm text-gray-500 dark:text-gray-400">
+                      显示 {Math.min(indexOfFirstBareMetal + 1, bareMetalList.length)} 到 {Math.min(indexOfLastBareMetal, bareMetalList.length)} 条，共 {bareMetalList.length} 条
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <button
+                        onClick={() => handleBareMetalPageChange(currentBareMetalPage - 1)}
+                        disabled={currentBareMetalPage === 1}
+                        className={`p-2 rounded-md border border-gray-300 dark:border-gray-600 ${currentBareMetalPage === 1 ? 'text-gray-300 dark:text-gray-600 cursor-not-allowed' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'}`}
+                      >
+                        <ChevronLeft className="h-4 w-4" />
+                      </button>
+
+                      {Array.from({ length: totalBareMetalPages }, (_, i) => i + 1).map(page => (
+                        <button
+                          key={page}
+                          onClick={() => handleBareMetalPageChange(page)}
+                          className={`px-3 py-1 rounded-md text-sm font-medium transition-colors ${currentBareMetalPage === page
+                            ? 'bg-blue-600 text-white'
+                            : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
+                            }`}
+                        >
+                          {page}
+                        </button>
+                      ))}
+
+                      <button
+                        onClick={() => handleBareMetalPageChange(currentBareMetalPage + 1)}
+                        disabled={currentBareMetalPage === totalBareMetalPages || totalBareMetalPages === 0}
+                        className={`p-2 rounded-md border border-gray-300 dark:border-gray-600 ${currentBareMetalPage === totalBareMetalPages || totalBareMetalPages === 0 ? 'text-gray-300 dark:text-gray-600 cursor-not-allowed' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'}`}
+                      >
+                        <ChevronRight className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
             )}
-          </div>
+          </div >
         </main >
 
 
@@ -1000,7 +1092,7 @@ export default function ResourceMonitoringModule() {
                           <div className="flex flex-col p-3 bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-800 rounded-lg">
                             <div className="flex justify-between mb-1">
                               <span className="text-xs font-bold text-red-600 dark:text-red-400">Critical Error</span>
-                              <span className="text-xs text-gray-400">2023-10-27 14:22:01</span>
+                              <span className="text-xs text-gray-400">2025-10-27 14:22:01</span>
                             </div>
                             <p className="text-sm text-gray-700 dark:text-gray-300">DIMM_B1 ECC Error Correctable threshold exceeded.</p>
                           </div>
@@ -1015,7 +1107,7 @@ export default function ResourceMonitoringModule() {
                         <div className="flex flex-col p-3 bg-gray-50 dark:bg-gray-700/30 rounded-lg">
                           <div className="flex justify-between mb-1">
                             <span className="text-xs font-bold text-green-600 dark:text-green-400">Info</span>
-                            <span className="text-xs text-gray-400">2023-10-26 09:00:15</span>
+                            <span className="text-xs text-gray-400">2025-10-26 09:00:15</span>
                           </div>
                           <p className="text-sm text-gray-600 dark:text-gray-400">System Chassis Intrusion detected - Clear.</p>
                         </div>

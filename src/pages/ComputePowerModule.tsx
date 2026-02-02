@@ -8,31 +8,35 @@ import {
   ChevronRight, HardDrive, DollarSign, Calendar, LogOut, Clock,
   BarChart2, Loader2, X, ChevronLeft, Activity
 } from 'lucide-react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { useAuth } from '@/contexts/authContext';
 import { useNavigate } from 'react-router-dom';
 import { useEffect } from 'react';
 import '@/style/Layout.css';
 import '@/style/ComputePowerModule.css';
 
-// 模拟数据
-const computeInstancesData = [
-  { id: 1, name: "dl-training-001", type: "在线训练", status: "运行中", gpuCount: 4, cpuModel: 'Intel Xeon Platinum 8358 (32C)', memory: "64GB", storage: "1TB", startTime: "2025-12-28 09:30", cost: "¥128.50/天" },
-  { id: 2, name: "model-infer-002", type: "在线推理", status: "运行中", gpuCount: 2, cpuModel: 'Intel Xeon Gold 6248R (24C)', memory: "32GB", storage: "500GB", startTime: "2025-12-29 14:15", cost: "¥64.25/天" },
-  { id: 3, name: "dev-env-003", type: "开发环境", status: "已停止", gpuCount: 1, cpuModel: 'AMD EPYC 7763 (64C)', memory: "16GB", storage: "200GB", startTime: "2025-12-27 16:45", cost: "¥32.10/天" },
-  { id: 4, name: "test-env-004", type: "测试环境", status: "运行中", gpuCount: 1, cpuModel: 'Intel Xeon Silver 4210R (10C)', memory: "16GB", storage: "100GB", startTime: "2025-12-30 10:20", cost: "¥32.10/天" },
-  { id: 5, name: "dl-training-005", type: "在线训练", status: "运行中", gpuCount: 8, cpuModel: 'AMD EPYC 7763 (64C)', memory: "128GB", storage: "2TB", startTime: "2025-12-29 11:05", cost: "¥256.80/天" }
-];
+interface ComputeInstance {
+  id: number;
+  name: string;
+  type: string;
+  status: string;
+  cpuModel: string;
+  gpuCount: number;
+  memory: string;
+  storage: string;
+  startTime: string;
+  userId: number;
+  userName?: string;
+}
 
 const gpuUsageData = [
-  { name: 'GPU 01', usage: 75 },
-  { name: 'GPU 02', usage: 42 },
-  { name: 'GPU 03', usage: 88 },
-  { name: 'GPU 04', usage: 31 },
-  { name: 'GPU 05', usage: 63 },
-  { name: 'GPU 06', usage: 91 },
-  { name: 'GPU 07', usage: 25 },
-  { name: 'GPU 08', usage: 54 }
+  { name: 'GPU 集群01', usage: 75 },
+  { name: 'GPU 集群02', usage: 42 },
+  { name: 'GPU 集群03', usage: 88 },
+  { name: 'GPU 集群04', usage: 31 },
+  { name: 'GPU 集群05', usage: 63 },
+  { name: 'GPU 集群06', usage: 91 },
+  { name: 'GPU 集群07', usage: 25 },
+  { name: 'GPU 集群08', usage: 54 }
 ];
 
 export default function ComputePowerModule() {
@@ -40,17 +44,18 @@ export default function ComputePowerModule() {
   const { user, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [selectedInstance, setSelectedInstance] = useState<number | null>(null);
-  const [instances, setInstances] = useState(computeInstancesData);
+  const [instances, setInstances] = useState<ComputeInstance[]>([]);
+  const [totalInstances, setTotalInstances] = useState(0);
   const [loadingInstanceId, setLoadingInstanceId] = useState<number | null>(null);
+  const [isCreating, setIsCreating] = useState(false);
+  const [createProgress, setCreateProgress] = useState(0);
+  const [loadingStage, setLoadingStage] = useState('');
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 5;
-  const totalPages = Math.ceil(instances.length / itemsPerPage);
-  const currentInstances = instances.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage
-  );
+  const itemsPerPage = 10;
+  const totalPages = Math.ceil(totalInstances / itemsPerPage);
+  const currentInstances = instances;
 
   const handlePageChange = (page: number) => {
     if (page >= 1 && page <= totalPages) {
@@ -78,78 +83,171 @@ export default function ComputePowerModule() {
     usedHdd: string;
   } | null>(null);
 
-  useEffect(() => {
-    const fetchResourceInfo = async () => {
-      try {
-        const username = user?.account || 'zhangsan';
-        const res = await fetch(`/api/user/info?username=${username}`);
-        const data = await res.json();
-        if (data.code === 200) {
-          setResourceInfo(data.data);
-        }
-      } catch (error) {
-        console.error("Failed to fetch resource info", error);
+  const [instanceStats, setInstanceStats] = useState<{
+    total: number;
+    running: number;
+    stopped: number;
+  } | null>(null);
+
+  const fetchInstanceStats = async () => {
+    try {
+      let url = `/api/compute-instance/stats?userRole=${user?.role || 'user'}`;
+      if (user?.role !== 'admin' && user?.id) {
+        url += `&userId=${user.id}`;
       }
-    };
-    fetchResourceInfo();
-  }, [user]);
-
-  const handleCreateInstance = () => {
-    const id = Math.max(...instances.map(i => i.id)) + 1;
-    const now = new Date();
-    const startTime = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-
-    // Simple cost calculation simulation
-    const costMap: Record<number, string> = {
-      1: '¥32.10/天',
-      2: '¥64.25/天',
-      4: '¥128.50/天',
-      8: '¥256.80/天'
-    };
-    const cost = costMap[newInstance.gpuCount] || '¥32.10/天';
-
-    const createdInstance = {
-      id,
-      name: newInstance.name || `new-instance-${id}`,
-      type: newInstance.type,
-      status: '运行中',
-      cpuModel: newInstance.cpuModel,
-      gpuCount: newInstance.gpuCount,
-      memory: newInstance.memory,
-      storage: newInstance.storage,
-      startTime,
-      cost
-    };
-
-    setInstances([...instances, createdInstance]);
-    setIsCreateModalOpen(false);
-    setNewInstance({
-      name: '',
-      type: '在线训练',
-      cpuModel: 'Intel Xeon Platinum 8358 (32C)',
-      gpuCount: 1,
-      memory: '16GB',
-      storage: '100GB'
-    });
+      const res = await fetch(url);
+      const result = await res.json();
+      if (result.code === 200) {
+        setInstanceStats(result.data);
+      }
+    } catch (error) {
+      console.error("Failed to fetch instance stats", error);
+    }
   };
 
-  const handleToggleStatus = (id: number) => {
-    if (loadingInstanceId) return;
-    setLoadingInstanceId(id);
+  const fetchResourceInfo = async () => {
+    try {
+      const username = user?.account || 'zhangsan';
+      const res = await fetch(`/api/user/info?username=${username}`);
+      const data = await res.json();
+      if (data.code === 200) {
+        setResourceInfo(data.data);
+      }
+    } catch (error) {
+      console.error("Failed to fetch resource info", error);
+    }
+  };
 
-    // Simulate API call
-    setTimeout(() => {
-      setInstances(prev => prev.map(instance => {
-        if (instance.id === id) {
-          return {
-            ...instance,
-            status: instance.status === "运行中" ? "已停止" : "运行中"
-          };
+  const fetchInstances = async () => {
+    try {
+      console.log(user);
+
+      let url = `/api/compute-instance/list?pageNum=${currentPage}&pageSize=${itemsPerPage}`;
+      if (user?.role !== 'admin' && user?.id) {
+        url += `&userId=${user.id}`;
+      }
+      const res = await fetch(url);
+      const result = await res.json();
+      if (result.code === 200) {
+        setInstances(result.data.records);
+        setTotalInstances(result.data.total);
+      }
+    } catch (error) {
+      console.error("Failed to fetch instances", error);
+    }
+  };
+
+  useEffect(() => {
+    fetchResourceInfo();
+    fetchInstanceStats();
+  }, [user]);
+
+  useEffect(() => {
+    fetchInstances();
+  }, [user, currentPage]);
+
+  const handleCreateInstance = async () => {
+    if (!newInstance.name) {
+      alert("请输入实例名称");
+      return;
+    }
+
+    setIsCreating(true);
+    setCreateProgress(0);
+    setLoadingStage('正在初始化资源...');
+
+    const duration = 20000; // 20 seconds
+    const interval = 100; // 100ms updates
+    const steps = duration / interval;
+    const progressStep = 100 / steps;
+
+    let currentProgress = 0;
+    const timer = setInterval(async () => {
+      currentProgress += progressStep;
+      if (currentProgress >= 100) {
+        clearInterval(timer);
+        setCreateProgress(100);
+
+        try {
+          // Complete the creation via API
+          const response = await fetch('/api/compute-instance', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              ...newInstance,
+              status: '运行中',
+              userId: user?.id,
+              startTime: new Date().toISOString()
+            })
+          });
+          const result = await response.json();
+          if (result.code === 200) {
+            fetchInstances(); // Refresh list
+            fetchInstanceStats(); // Refresh stats
+            setIsCreating(false);
+            setIsCreateModalOpen(false);
+            setNewInstance({
+              name: '',
+              type: '在线训练',
+              cpuModel: 'Intel Xeon Platinum 8358 (32C)',
+              gpuCount: 1,
+              memory: '16GB',
+              storage: '100GB'
+            });
+          } else {
+            alert(result.message || "创建失败");
+            setIsCreating(false);
+          }
+        } catch (error) {
+          console.error("Failed to create instance", error);
+          alert("网络错误，创建失败");
+          setIsCreating(false);
         }
-        return instance;
-      }));
+      } else {
+        setCreateProgress(currentProgress);
+
+        // Update loading stage messages
+        if (currentProgress < 25) setLoadingStage('正在分配算力节点...');
+        else if (currentProgress < 50) setLoadingStage('正在初始化运行环境...');
+        else if (currentProgress < 75) setLoadingStage('正在拉取基础镜像...');
+        else setLoadingStage('正在启动实例并连接网络...');
+      }
+    }, interval);
+  };
+
+  const handleToggleStatus = async (instance: ComputeInstance) => {
+    if (loadingInstanceId) return;
+    setLoadingInstanceId(instance.id);
+
+    try {
+      const isRunning = instance.status === "运行中";
+      const action = isRunning ? 'stop' : 'start';
+      const userId = user?.id || 0;
+      const response = await fetch(`/api/compute-instance/${action}/${instance.id}?userId=${userId}`, {
+        method: 'POST'
+      });
+      const result = await response.json();
+      if (result.code === 200) {
+        setInstances(prev => prev.map(item => {
+          if (item.id === instance.id) {
+            return {
+              ...item,
+              status: isRunning ? "已停止" : "运行中"
+            };
+          }
+          return item;
+        }));
+
+        // Update stats locally or re-fetch
+        fetchInstanceStats();
+      } else {
+        alert(result.message || `${isRunning ? '停止' : '启动'}失败`);
+      }
+    } catch (error) {
+      console.error(`Failed to ${instance.status === "运行中" ? 'stop' : 'start'} instance`, error);
+    } finally {
       setLoadingInstanceId(null);
-    }, 1500);
+    }
   };
 
   const navigate = useNavigate();
@@ -378,7 +476,7 @@ export default function ComputePowerModule() {
                 <div className="computepower-stat-header">
                   <div>
                     <p className="text-sm font-medium text-gray-500 dark:text-gray-400">总运行实例</p>
-                    <h3 className="computepower-stat-value">28</h3>
+                    <h3 className="computepower-stat-value">{instanceStats ? instanceStats.total : 0}</h3>
                   </div>
                   <div className="computepower-stat-icon-wrapper bg-amber-100 dark:bg-amber-900">
                     <Server className="h-6 w-6 text-amber-600 dark:text-amber-400" />
@@ -387,45 +485,37 @@ export default function ComputePowerModule() {
                 <div className="mt-4 flex items-center">
                   <div className="flex items-center mr-4">
                     <span className="w-3 h-3 rounded-full bg-green-500 inline-block mr-1"></span>
-                    <span className="text-xs text-gray-700 dark:text-gray-300">运行中: 23</span>
+                    <span className="text-xs text-gray-700 dark:text-gray-300">运行中: {instanceStats ? instanceStats.running : 0}</span>
                   </div>
                   <div className="flex items-center">
                     <span className="w-3 h-3 rounded-full bg-gray-500 inline-block mr-1"></span>
-                    <span className="text-xs text-gray-700 dark:text-gray-300">已停止: 5</span>
+                    <span className="text-xs text-gray-700 dark:text-gray-300">已停止: {instanceStats ? instanceStats.stopped : 0}</span>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* GPU使用情况图表 */}
+            {/* GPU使用情况卡片 */}
             <div className="computepower-chart-card">
               <div className="computepower-chart-header">
                 <h3 className="computepower-chart-title">GPU使用情况</h3>
-                <div className="computepower-chart-actions-group">
-                  <button className="computepower-chart-action-btn">
-                    实时
-                  </button>
-                  <button className="computepower-chart-action-btn-active">
-                    今日
-                  </button>
-                  <button className="computepower-chart-action-btn">
-                    本周
-                  </button>
-                </div>
+
               </div>
-              <div className="h-72">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={gpuUsageData}
-                    margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" stroke={theme === 'dark' ? '#374151' : '#e5e7eb'} />
-                    <XAxis dataKey="name" stroke={theme === 'dark' ? '#9ca3af' : '#6b7280'} />
-                    <YAxis stroke={theme === 'dark' ? '#9ca3af' : '#6b7280'} />
-                    <Tooltip />
-                    <Bar dataKey="usage" name="使用率 (%)" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
+              <div className="computepower-gpu-grid">
+                {gpuUsageData.map((gpu) => (
+                  <div key={gpu.name} className="computepower-gpu-card">
+                    <div className="computepower-gpu-card-header">
+                      <span className="computepower-gpu-name">{gpu.name}</span>
+                      <span className="computepower-gpu-usage">{gpu.usage}%</span>
+                    </div>
+                    <div className="computepower-gpu-progress-bg">
+                      <div
+                        className="computepower-gpu-progress-fill"
+                        style={{ width: `${gpu.usage}%` }}
+                      ></div>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
 
@@ -464,6 +554,9 @@ export default function ComputePowerModule() {
                       </th>
                       <th scope="col" className="computepower-th">
                         启动时间
+                      </th>
+                      <th scope="col" className="computepower-th">
+                        用户名
                       </th>
                       {/* <th scope="col" className="computepower-th">
                         费用
@@ -516,7 +609,21 @@ export default function ComputePowerModule() {
                         <td className="computepower-td">
                           <div className="flex items-center">
                             <Calendar className="h-4 w-4 text-gray-500 mr-2" />
-                            <span className="text-sm text-gray-900 dark:text-white">{instance.startTime}</span>
+                            <span className="text-sm text-gray-900 dark:text-white">
+                              {instance.startTime ? new Date(instance.startTime).toLocaleString('zh-CN', {
+                                year: 'numeric',
+                                month: '2-digit',
+                                day: '2-digit',
+                                hour: '2-digit',
+                                minute: '2-digit'
+                              }) : '-'}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="computepower-td">
+                          <div className="flex items-center">
+                            <User className="h-4 w-4 text-blue-500 mr-2" />
+                            <span className="text-sm text-gray-900 dark:text-white">{instance.userName || '-'}</span>
                           </div>
                         </td>
                         {/* <td className="computepower-td">
@@ -532,14 +639,14 @@ export default function ComputePowerModule() {
                               </button>
                             ) : instance.status === "运行中" ? (
                               <button
-                                onClick={() => handleToggleStatus(instance.id)}
+                                onClick={() => handleToggleStatus(instance)}
                                 className="computepower-action-icon-btn hover:text-red-500 dark:hover:text-red-400"
                               >
                                 <PauseCircle className="h-5 w-5" />
                               </button>
                             ) : (
                               <button
-                                onClick={() => handleToggleStatus(instance.id)}
+                                onClick={() => handleToggleStatus(instance)}
                                 className="computepower-action-icon-btn hover:text-green-500 dark:hover:text-green-400"
                               >
                                 <Play className="h-5 w-5" />
@@ -556,7 +663,7 @@ export default function ComputePowerModule() {
               <div className="computepower-pagination-footer">
                 <div className="computepower-pagination-content">
                   <div className="computepower-pagination-text">
-                    显示 {Math.min((currentPage - 1) * itemsPerPage + 1, instances.length)} 到 {Math.min(currentPage * itemsPerPage, instances.length)} 条，共 {instances.length} 条
+                    显示 {Math.min((currentPage - 1) * itemsPerPage + 1, totalInstances)} 到 {Math.min(currentPage * itemsPerPage, totalInstances)} 条，共 {totalInstances} 条
                   </div>
                   <div className="computepower-pagination-controls">
                     <button
@@ -763,6 +870,53 @@ export default function ComputePowerModule() {
           </div>
         )
       }
+      {/* 全屏加载动画 */}
+      {isCreating && (
+        <div className="fullscreen-loading-overlay">
+          <div className="loading-content-card">
+            <div className="loading-icon-wrapper">
+              <div className="loading-ring"></div>
+              <Cpu className="h-10 w-10 text-blue-500 loading-pulse-icon" />
+            </div>
+
+            <h3 className="loading-title">正在为您部署算力实例</h3>
+            <p className="loading-subtitle">{loadingStage}</p>
+
+            <div className="loading-progress-container">
+              <div className="loading-progress-bar">
+                <div
+                  className="loading-progress-fill"
+                  style={{ width: `${createProgress}%` }}
+                ></div>
+                <div className="loading-progress-glow" style={{ left: `${createProgress}%` }}></div>
+              </div>
+              <div className="loading-progress-text">
+                <span>{Math.round(createProgress)}%</span>
+                <span>预计还需 {Math.ceil((20 * (100 - createProgress)) / 100)}s</span>
+              </div>
+            </div>
+
+            <div className="loading-steps">
+              <div className={`loading-step ${createProgress >= 25 ? 'step-done' : 'step-active'}`}>
+                <div className="step-dot"></div>
+                <span>资源调度</span>
+              </div>
+              <div className={`loading-step ${createProgress >= 50 ? 'step-done' : createProgress >= 25 ? 'step-active' : ''}`}>
+                <div className="step-dot"></div>
+                <span>环境部署</span>
+              </div>
+              <div className={`loading-step ${createProgress >= 75 ? 'step-done' : createProgress >= 50 ? 'step-active' : ''}`}>
+                <div className="step-dot"></div>
+                <span>镜像拉取</span>
+              </div>
+              <div className={`loading-step ${createProgress >= 100 ? 'step-done' : createProgress >= 75 ? 'step-active' : ''}`}>
+                <div className="step-dot"></div>
+                <span>完成启动</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div >
   );
 }

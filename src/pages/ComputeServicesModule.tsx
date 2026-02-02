@@ -5,19 +5,26 @@ import { useAuth } from '@/contexts/authContext';
 import {
     Server, Menu, Moon, Sun, LogOut, BarChart2, Cpu, Database, Zap,
     Activity, Layers, DollarSign, Clock, Shield, Trash2, Plus, Box,
-    AlertTriangle, CheckCircle, Search, RefreshCw, Eye, X, UserPlus
+    AlertTriangle, CheckCircle, Search, RefreshCw, Eye, X, UserPlus,
+    ChevronLeft, ChevronRight
 } from 'lucide-react';
 import '@/style/Layout.css';
 import '@/style/ComputeServicesModule.css';
 
-// 模拟镜像数据
-// 模拟镜像数据
-const imageList = [
-    { id: 1, name: 'pytorch-training-v1.2', tag: 'v1.2', size: '4.2GB', created: '2025-12-20', status: 'unscanned', targetStatus: 'safe', vulnerabilities: 0, expiryDays: 15, expiryHours: 4, timerActive: true },
-    { id: 2, name: 'tensorflow-inference-v2.0', tag: 'v2.0', size: '3.8GB', created: '2025-12-22', status: 'unscanned', targetStatus: 'safe', vulnerabilities: 0, expiryDays: 7, expiryHours: 12, timerActive: true },
-    { id: 3, name: 'custom-algo-beta', tag: 'beta-0.9', size: '5.1GB', created: '2025-12-28', status: 'unscanned', targetStatus: 'risk', vulnerabilities: 3, expiryDays: 30, expiryHours: 0, timerActive: false },
-    { id: 4, name: 'redundant-test-img', tag: 'test-001', size: '2.5GB', created: '2025-11-15', status: 'unscanned', targetStatus: 'warning', vulnerabilities: 1, expiryDays: 65, expiryHours: 0, timerActive: true },
-];
+// 镜像列表数据接口
+interface ImageItem {
+    id: number;
+    name: string;
+    tag: string;
+    size: string;
+    created: string;
+    status: string;
+    targetStatus?: string;
+    vulnerabilities: number;
+    expiryDays: number;
+    expiryHours: number;
+    timerActive: boolean;
+}
 
 export default function ComputeServicesModule() {
     const { theme, toggleTheme } = useTheme();
@@ -34,7 +41,42 @@ export default function ComputeServicesModule() {
     const displayName = user?.account || '未登录';
 
     // State for images
-    const [images, setImages] = useState(imageList);
+    const [images, setImages] = useState<ImageItem[]>([]);
+    const [currentPage, setCurrentPage] = useState(1);
+    const itemsPerPage = 5;
+
+    // Pagination logic
+    const indexOfLastItem = currentPage * itemsPerPage;
+    const indexOfFirstItem = indexOfLastItem - itemsPerPage;
+    const currentImages = images.slice(indexOfFirstItem, indexOfLastItem);
+    const totalPages = Math.ceil(images.length / itemsPerPage);
+
+    const handlePageChange = (pageNumber: number) => {
+        setCurrentPage(pageNumber);
+    };
+
+    useEffect(() => {
+        if (currentPage > totalPages && totalPages > 0) {
+            setCurrentPage(totalPages);
+        }
+    }, [totalPages, currentPage]);
+
+    // 获取镜像列表
+    const fetchImages = async () => {
+        try {
+            const res = await fetch('/api/images/list');
+            const data = await res.json();
+            if (data.code === 200) {
+                setImages(data.data);
+            }
+        } catch (e) {
+            console.error("Failed to fetch image list", e);
+        }
+    };
+
+    useEffect(() => {
+        fetchImages();
+    }, []);
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [newImage, setNewImage] = useState({
         name: '',
@@ -61,6 +103,23 @@ export default function ComputeServicesModule() {
         totalHdd: ''
     });
     const [userList, setUserList] = useState<any[]>([]);
+    const [currentUserPage, setCurrentUserPage] = useState(1);
+    const userItemsPerPage = 5;
+
+    const indexOfLastUser = currentUserPage * userItemsPerPage;
+    const indexOfFirstUser = indexOfLastUser - userItemsPerPage;
+    const currentUsers = userList.slice(indexOfFirstUser, indexOfLastUser);
+    const totalUserPages = Math.ceil(userList.length / userItemsPerPage);
+
+    const handleUserPageChange = (page: number) => {
+        setCurrentUserPage(page);
+    };
+
+    useEffect(() => {
+        if (currentUserPage > totalUserPages && totalUserPages > 0) {
+            setCurrentUserPage(totalUserPages);
+        }
+    }, [totalUserPages, currentUserPage]);
 
     useEffect(() => {
         const fetchUserList = async () => {
@@ -135,87 +194,122 @@ export default function ComputeServicesModule() {
         }
     };
 
-    const handleDeleteImage = (id: number) => {
+    const handleDeleteImage = async (id: number) => {
         if (window.confirm('确定要删除删除该镜像吗？')) {
-            setImages(images.filter(img => img.id !== id));
+            try {
+                const res = await fetch(`/api/images/delete?id=${id}`, { method: 'POST' });
+                const data = await res.json();
+                if (data.code === 200) {
+                    fetchImages();
+                } else {
+                    alert(data.message || '删除失败');
+                }
+            } catch (e) {
+                console.error(e);
+                alert('网络错误');
+            }
         }
     };
 
-    const handleScan = (id: number) => {
-        setImages(images.map(img => {
-            if (img.id === id) {
-                return { ...img, status: 'scanning' };
-            }
-            return img;
-        }));
+    const handleScan = async (id: number) => {
+        // 乐观更新
+        setImages(images.map(img => img.id === id ? { ...img, status: 'scanning' } : img));
 
-        setTimeout(() => {
-            setImages(prev => prev.map(img => {
-                if (img.id === id) {
-                    // @ts-ignore - targetStatus exists in our mock data
-                    return { ...img, status: img.targetStatus };
+        try {
+            const res = await fetch(`/api/images/scan`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id })
+            });
+            const data = await res.json();
+            if (data.code === 200) {
+                if (data.data) {
+                    setImages(prev => prev.map(img => img.id === id ? data.data : img));
+                } else {
+                    fetchImages();
                 }
-                return img;
-            }));
-        }, 10000);
-    };
-
-    const handleResolveRisk = (id: number) => {
-        setImages(images.map(img => {
-            if (img.id === id) {
-                return { ...img, status: 'resolving' };
+            } else {
+                alert(data.message || '扫描请求失败');
+                fetchImages(); // 回滚
             }
-            return img;
-        }));
+        } catch (e) {
+            console.error(e);
+            // alert('网络错误');
+            fetchImages();
+        }
+    };
 
-        setTimeout(() => {
-            setImages(prev => prev.map(img => {
-                if (img.id === id) {
-                    return { ...img, status: 'safe', vulnerabilities: 0 };
+    const handleResolveRisk = async (id: number) => {
+        setImages(images.map(img => img.id === id ? { ...img, status: 'resolving' } : img));
+
+        try {
+            const res = await fetch(`/api/images/resolve`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id })
+            });
+            const data = await res.json();
+            if (data.code === 200) {
+                if (data.data) {
+                    setImages(prev => prev.map(img => img.id === id ? data.data : img));
+                } else {
+                    fetchImages();
                 }
-                return img;
-            }));
-        }, 10000);
+            } else {
+                alert(data.message || '处理失败');
+                fetchImages();
+            }
+        } catch (e) {
+            console.error(e);
+            fetchImages();
+        }
     };
 
-    const toggleImageTimer = (id: number) => {
-        // @ts-ignore
-        setImages(images.map(img => img.id === id ? { ...img, timerActive: !img.timerActive } : img));
+    const toggleImageTimer = async (id: number) => {
+        try {
+            const res = await fetch(`/api/images/timer`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id })
+            });
+            const data = await res.json();
+            if (data.code === 200) {
+                fetchImages();
+            }
+        } catch (e) {
+            console.error(e);
+        }
     };
 
-    const handleCreateImage = () => {
+    const handleCreateImage = async () => {
         if (!newImage.name) return;
         setIsCreating(true);
 
-        setTimeout(() => {
-            setImages(prev => {
-                const id = prev.length > 0 ? Math.max(...prev.map(i => i.id)) + 1 : 1;
-                const now = new Date();
-                const created = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-
-                const image = {
-                    id,
-                    name: newImage.name,
-                    tag: newImage.tag,
-                    size: Math.floor(Math.random() * 5 + 1) + '.' + Math.floor(Math.random() * 9) + 'GB', // Random size
-                    created,
-                    status: 'unscanned',
-                    targetStatus: 'safe', // Default new images to eventually be safe
-                    vulnerabilities: 0,
-                    expiryDays: 30,
-                    expiryHours: 0,
-                    timerActive: true
-                };
-                return [...prev, image];
+        try {
+            const res = await fetch('/api/images/create', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(newImage)
             });
+            const data = await res.json();
+            if (data.code === 200) {
+                alert('镜像创建成功');
+                setIsCreateModalOpen(false);
+                setNewImage({
+                    name: '', tag: 'v1.0', size: '0MB', description: '',
+                    baseImage: 'ubuntu:22.04', sourceType: 'git', sourceUrl: '', buildArgs: '', autoScan: true,
+                    fileName: '', fileSize: ''
+                });
+                fetchImages();
+            } else {
+                alert(`创建失败: ${data.message || '未知错误'}`);
+            }
+        } catch (e) {
+            console.error(e);
+            alert('网络错误');
+        } finally {
             setIsCreating(false);
-            setIsCreateModalOpen(false);
-            setNewImage({
-                name: '', tag: 'v1.0', size: '0MB', description: '',
-                baseImage: 'ubuntu:22.04', sourceType: 'git', sourceUrl: '', buildArgs: '', autoScan: true,
-                fileName: '', fileSize: ''
-            });
-        }, 3000);
+        }
     };
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -468,7 +562,7 @@ export default function ComputeServicesModule() {
                                             </tr>
                                         </thead>
                                         <tbody className="computeservices-tbody">
-                                            {images.map((img) => (
+                                            {currentImages.map((img) => (
                                                 <tr key={img.id} className="computeservices-tr">
                                                     <td className="computeservices-td">
                                                         <div className="flex items-center">
@@ -557,6 +651,42 @@ export default function ComputeServicesModule() {
                                         </tbody>
                                     </table>
                                 </div>
+                                {/* Pagination Controls */}
+                                <div className="px-6 py-4 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between bg-white dark:bg-gray-800 rounded-b-xl">
+                                    <div className="text-sm text-gray-500 dark:text-gray-400">
+                                        显示 {Math.min(indexOfFirstItem + 1, images.length)} 到 {Math.min(indexOfLastItem, images.length)} 条，共 {images.length} 条
+                                    </div>
+                                    <div className="flex items-center space-x-2">
+                                        <button
+                                            onClick={() => handlePageChange(currentPage - 1)}
+                                            disabled={currentPage === 1}
+                                            className={`p-2 rounded-md border border-gray-300 dark:border-gray-600 ${currentPage === 1 ? 'text-gray-300 dark:text-gray-600 cursor-not-allowed' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'}`}
+                                        >
+                                            <ChevronLeft className="h-4 w-4" />
+                                        </button>
+
+                                        {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+                                            <button
+                                                key={page}
+                                                onClick={() => handlePageChange(page)}
+                                                className={`px-3 py-1 rounded-md text-sm font-medium transition-colors ${currentPage === page
+                                                    ? 'bg-blue-600 text-white'
+                                                    : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
+                                                    }`}
+                                            >
+                                                {page}
+                                            </button>
+                                        ))}
+
+                                        <button
+                                            onClick={() => handlePageChange(currentPage + 1)}
+                                            disabled={currentPage === totalPages || totalPages === 0}
+                                            className={`p-2 rounded-md border border-gray-300 dark:border-gray-600 ${currentPage === totalPages || totalPages === 0 ? 'text-gray-300 dark:text-gray-600 cursor-not-allowed' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'}`}
+                                        >
+                                            <ChevronRight className="h-4 w-4" />
+                                        </button>
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
@@ -597,7 +727,7 @@ export default function ComputeServicesModule() {
                                             </tr>
                                         </thead>
                                         <tbody className="computeservices-tbody">
-                                            {userList.map((u) => (
+                                            {currentUsers.map((u) => (
                                                 <tr key={u.id} className="computeservices-tr">
                                                     <td className="computeservices-td">
                                                         <div className="flex items-center">
@@ -616,12 +746,48 @@ export default function ComputeServicesModule() {
                                         </tbody>
                                     </table>
                                 </div>
+                                {/* Pagination Controls */}
+                                <div className="px-6 py-4 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between bg-white dark:bg-gray-800 rounded-b-xl">
+                                    <div className="text-sm text-gray-500 dark:text-gray-400">
+                                        显示 {Math.min(indexOfFirstUser + 1, userList.length)} 到 {Math.min(indexOfLastUser, userList.length)} 条，共 {userList.length} 条
+                                    </div>
+                                    <div className="flex items-center space-x-2">
+                                        <button
+                                            onClick={() => handleUserPageChange(currentUserPage - 1)}
+                                            disabled={currentUserPage === 1}
+                                            className={`p-2 rounded-md border border-gray-300 dark:border-gray-600 ${currentUserPage === 1 ? 'text-gray-300 dark:text-gray-600 cursor-not-allowed' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'}`}
+                                        >
+                                            <ChevronLeft className="h-4 w-4" />
+                                        </button>
+
+                                        {Array.from({ length: totalUserPages }, (_, i) => i + 1).map(page => (
+                                            <button
+                                                key={page}
+                                                onClick={() => handleUserPageChange(page)}
+                                                className={`px-3 py-1 rounded-md text-sm font-medium transition-colors ${currentUserPage === page
+                                                    ? 'bg-blue-600 text-white'
+                                                    : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
+                                                    }`}
+                                            >
+                                                {page}
+                                            </button>
+                                        ))}
+
+                                        <button
+                                            onClick={() => handleUserPageChange(currentUserPage + 1)}
+                                            disabled={currentUserPage === totalUserPages || totalUserPages === 0}
+                                            className={`p-2 rounded-md border border-gray-300 dark:border-gray-600 ${currentUserPage === totalUserPages || totalUserPages === 0 ? 'text-gray-300 dark:text-gray-600 cursor-not-allowed' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'}`}
+                                        >
+                                            <ChevronRight className="h-4 w-4" />
+                                        </button>
+                                    </div>
+                                </div>
                             </div>
                         </div>
-
                     </div>
-                </main>
-            </div >
+                </main >
+            </div>
+
 
             {/* 创建镜像模态框 */}
             {

@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 
 export interface User {
+  id?: number;
   account: string;
   role: 'admin' | 'user';
 }

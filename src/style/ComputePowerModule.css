@@ -102,6 +102,35 @@
     @apply px-3 py-1 text-xs font-medium rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300;
 }
 
+/* GPU 卡片网格布局 */
+.computepower-gpu-grid {
+    @apply grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4;
+}
+
+.computepower-gpu-card {
+    @apply bg-[#374151] dark:bg-[#374151] rounded-xl p-4 transition-all hover:shadow-lg;
+}
+
+.computepower-gpu-card-header {
+    @apply flex items-center justify-between mb-3;
+}
+
+.computepower-gpu-name {
+    @apply text-sm font-medium text-white;
+}
+
+.computepower-gpu-usage {
+    @apply text-sm font-bold text-blue-400;
+}
+
+.computepower-gpu-progress-bg {
+    @apply w-full bg-gray-700 dark:bg-gray-700 rounded-full h-2;
+}
+
+.computepower-gpu-progress-fill {
+    @apply h-2 rounded-full bg-gradient-to-r from-blue-500 to-blue-400 transition-all;
+}
+
 .computepower-table-card {
     @apply bg-white dark:bg-gray-800 shadow-lg rounded-xl overflow-hidden transition-all hover:shadow-xl;
 }
@@ -268,4 +297,147 @@
 
 .computepower-detail-link {
     @apply text-sm text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 flex items-center;
+}
+
+/* Full-screen Loading Animation */
+.fullscreen-loading-overlay {
+    @apply fixed inset-0 z-[100] flex items-center justify-center bg-gray-900/80 backdrop-blur-md;
+    animation: fadeIn 0.3s ease-out;
+}
+
+.loading-content-card {
+    @apply bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-8 w-full max-w-lg text-center transform scale-100;
+    animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.loading-icon-wrapper {
+    @apply relative w-24 h-24 mx-auto mb-6 flex items-center justify-center;
+}
+
+.loading-ring {
+    @apply absolute inset-0 border-4 border-blue-500/20 border-t-blue-500 rounded-full;
+    animation: spin 1s linear infinite;
+}
+
+.loading-pulse-icon {
+    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.loading-title {
+    @apply text-xl font-bold text-gray-900 dark:text-white mb-2;
+}
+
+.loading-subtitle {
+    @apply text-gray-500 dark:text-gray-400 mb-8 h-6;
+}
+
+.loading-progress-container {
+    @apply mb-8;
+}
+
+.loading-progress-bar {
+    @apply relative w-full h-3 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden mb-2;
+}
+
+.loading-progress-fill {
+    @apply h-full bg-gradient-to-r from-blue-600 to-indigo-500 transition-all duration-300 ease-out;
+}
+
+.loading-progress-glow {
+    @apply absolute top-0 bottom-0 w-20 bg-white/30 blur-md transform -translate-x-full;
+    animation: progressGlow 2s infinite;
+}
+
+.loading-progress-text {
+    @apply flex justify-between text-sm font-medium text-gray-600 dark:text-gray-300;
+}
+
+.loading-steps {
+    @apply flex justify-between mt-8 relative;
+}
+
+.loading-steps::before {
+    content: '';
+    @apply absolute top-[11px] left-0 right-0 h-0.5 bg-gray-200 dark:bg-gray-700 -z-10;
+}
+
+.loading-step {
+    @apply flex flex-col items-center flex-1;
+}
+
+.step-dot {
+    @apply w-6 h-6 rounded-full bg-gray-200 dark:bg-gray-700 mb-2 border-2 border-white dark:border-gray-800 transition-colors;
+}
+
+.loading-step span {
+    @apply text-xs text-gray-400 font-medium transition-colors;
+}
+
+.step-active .step-dot {
+    @apply bg-blue-500 border-blue-200 dark:border-blue-900;
+    box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.2);
+}
+
+.step-active span {
+    @apply text-blue-600 dark:text-blue-400;
+}
+
+.step-done .step-dot {
+    @apply bg-green-500 border-green-200 dark:border-green-900;
+}
+
+.step-done span {
+    @apply text-green-600 dark:text-green-400;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes slideUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes pulse {
+
+    0%,
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+
+    50% {
+        opacity: 0.7;
+        transform: scale(0.9);
+    }
+}
+
+@keyframes progressGlow {
+    from {
+        transform: translateX(-100%) skewX(-20deg);
+    }
+
+    to {
+        transform: translateX(500%) skewX(-20deg);
+    }
 }

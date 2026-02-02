@@ -17,30 +17,32 @@ import { useNavigate } from 'react-router-dom';
 import '@/style/Layout.css';
 import '@/style/BusinessManagementModule.css';
 
-// 静态模拟数据（仅用于初始化）
-const initialTrainingJobs = [
-  { id: 1, name: "resnet-finetune-001", status: "运行中", progress: 65, duration: "5h 30m", type: "模型微调", model: "DeepSeek-V3.1" },
-  { id: 2, name: "bert-training-002", status: "运行中", progress: 42, duration: "8h 15m", type: "模型训练", model: "Kimi-K2" },
-  { id: 3, name: "gpt2-finetune-003", status: "已完成", progress: 100, duration: "12h 45m", type: "模型微调", model: "Qwen-3" },
-  { id: 4, name: "cnn-training-004", status: "已失败", progress: 25, duration: "3h 20m", type: "模型训练", model: "Doubao" },
-  { id: 5, name: "rnn-test-005", status: "等待中", progress: 0, duration: "0h 0m", type: "测试", model: "Qwen-Plus" },
-  { id: 6, name: "yolo-detection-006", status: "运行中", progress: 78, duration: "6h 20m", type: "目标检测", model: "DeepSeek-R1" },
-  { id: 7, name: "transformer-nlp-007", status: "已完成", progress: 100, duration: "15h 10m", type: "模型训练", model: "GLM-4.7" },
-];
+interface TrainingJob {
+  id: number;
+  name: string;
+  status: string;
+  progress: number;
+  duration: string;
+  type: string;
+  modelName: string;
+  userId?: number;
+  userName?: string;
+}
 
-const initialInferenceServices = [
-  { id: 1, name: "text-generation-service", status: "运行中", requests: 1256, latency: "120ms", uptime: "30天", endpoint: "http://infer.example.com/text-gen" },
-  { id: 2, name: "image-classification-service", status: "运行中", requests: 842, latency: "85ms", uptime: "15天", endpoint: "http://infer.example.com/image-cls" },
-  { id: 3, name: "speech-recognition-service", status: "已停止", requests: 0, latency: "0ms", uptime: "10天", endpoint: "http://infer.example.com/speech" },
-  { id: 4, name: "sentiment-analysis-service", status: "运行中", requests: 2341, latency: "95ms", uptime: "45天", endpoint: "http://infer.example.com/sentiment" },
-  { id: 5, name: "object-detection-service", status: "运行中", requests: 1567, latency: "150ms", uptime: "22天", endpoint: "http://infer.example.com/object-det" },
-  { id: 6, name: "translation-service", status: "已停止", requests: 0, latency: "0ms", uptime: "8天", endpoint: "http://infer.example.com/translate" },
-  { id: 7, name: "recommendation-service", status: "运行中", requests: 3892, latency: "65ms", uptime: "60天", endpoint: "http://infer.example.com/recommend" },
-];
+interface InferenceService {
+  id: number;
+  name: string;
+  status: string;
+  requests: number;
+  latency: string;
+  uptime: string;
+  endpoint: string;
+  userId?: number;
+}
 
 const largeModelUsageData = [
   { name: 'DeepSeek-V3.1', value: 30 },
-  { name: 'Doubao', value: 25 },
+  { name: 'Doubao-Seed', value: 25 },
   { name: 'Kimi-K2', value: 20 },
   { name: 'GLM-4.7', value: 15 },
   { name: 'Qwen-3', value: 10 },
@@ -67,24 +69,70 @@ const detectionResultData = [
 
 export default function BusinessManagementModule() {
   const { theme, toggleTheme } = useTheme();
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(true);
 
   // 可变数据状态
-  const [trainingJobs, setTrainingJobs] = useState(initialTrainingJobs);
-  const [inferenceServices, setInferenceServices] = useState(initialInferenceServices);
+  const [trainingJobs, setTrainingJobs] = useState<TrainingJob[]>([]);
+  const [inferenceServices, setInferenceServices] = useState<InferenceService[]>([]);
+  const [trainingTotal, setTrainingTotal] = useState(0);
+  const [inferenceTotal, setInferenceTotal] = useState(0);
+
+  // Stats
+  const [taskStats, setTaskStats] = useState({
+    total: 0,
+    running: 0,
+    completed: 0,
+    stopped: 0
+  });
+
+
+
+  // Pagination for training jobs
+  const [trainingCurrentPage, setTrainingCurrentPage] = useState(1);
+  const trainingItemsPerPage = 5;
+
+
+  // Fetch training jobs
+  const fetchTrainingJobs = async () => {
+    try {
+      const userIdParam = user?.role === 'admin' ? '' : `&userId=${user?.id}`;
+      const res = await fetch(`/api/training-task/list?pageNum=${trainingCurrentPage}&pageSize=${trainingItemsPerPage}${userIdParam}`);
+      const result = await res.json();
+      if (result.code === 200) {
+        setTrainingJobs(result.data.records);
+        setTrainingTotal(result.data.total);
+      }
+    } catch (error) {
+      console.error("Failed to fetch training jobs", error);
+    }
+  };
+
+  const fetchTaskStats = async () => {
+    try {
+      const url = `/api/training-task/stats?userRole=${user?.role || 'user'}${user?.role !== 'admin' && user?.id ? `&userId=${user.id}` : ''}`;
+      const res = await fetch(url);
+      const result = await res.json();
+      if (result.code === 200) {
+        setTaskStats(result.data);
+      }
+    } catch (error) {
+      console.error("Failed to fetch task stats", error);
+    }
+  };
+
+  useEffect(() => {
+    fetchTrainingJobs();
+    fetchTaskStats();
+  }, [trainingCurrentPage, user]);
 
   // Time range state for charts
   const [largeModelTimeRange, setLargeModelTimeRange] = useState('month');
   const [modelTypeTimeRange, setModelTypeTimeRange] = useState('month');
 
-  // Pagination for training jobs
-  const [trainingCurrentPage, setTrainingCurrentPage] = useState(1);
-  const trainingItemsPerPage = 5;
-  const trainingTotalPages = Math.ceil(trainingJobs.length / trainingItemsPerPage);
-  const currentTrainingJobs = trainingJobs.slice(
-    (trainingCurrentPage - 1) * trainingItemsPerPage,
-    trainingCurrentPage * trainingItemsPerPage
-  );
+  const trainingTotalPages = Math.ceil(trainingTotal / trainingItemsPerPage);
+  const currentTrainingJobs = trainingJobs;
 
   const handleTrainingPageChange = (page: number) => {
     if (page >= 1 && page <= trainingTotalPages) {
@@ -92,24 +140,8 @@ export default function BusinessManagementModule() {
     }
   };
 
-  // Pagination for inference services
-  const [inferenceCurrentPage, setInferenceCurrentPage] = useState(1);
-  const inferenceItemsPerPage = 5;
-  const inferenceTotalPages = Math.ceil(inferenceServices.length / inferenceItemsPerPage);
-  const currentInferenceServices = inferenceServices.slice(
-    (inferenceCurrentPage - 1) * inferenceItemsPerPage,
-    inferenceCurrentPage * inferenceItemsPerPage
-  );
-
-  const handleInferencePageChange = (page: number) => {
-    if (page >= 1 && page <= inferenceTotalPages) {
-      setInferenceCurrentPage(page);
-    }
-  };
-
   // 创建任务/服务弹窗状态
   const [isCreateTaskOpen, setIsCreateTaskOpen] = useState(false);
-  const [isCreateServiceOpen, setIsCreateServiceOpen] = useState(false);
   const [isResultModalOpen, setIsResultModalOpen] = useState(false);
   const [selectedJobForResult, setSelectedJobForResult] = useState<any>(null);
   const [analysisProgress, setAnalysisProgress] = useState(0);
@@ -144,79 +176,52 @@ export default function BusinessManagementModule() {
     endpoint: "",
   });
 
-  const handleCreateTask = () => {
-    const id = Math.max(...trainingJobs.map(j => j.id)) + 1;
-    const task = {
-      id,
-      name: newTask.name || `task-${id}`,
-      status: "运行中",
-      progress: 0,
-      duration: "0h 0m",
-      type: newTask.type,
-      model: newTask.model || "未知模型",
-    };
-    setTrainingJobs([...trainingJobs, task]);
-    setIsCreateTaskOpen(false);
-    setNewTask({ name: "", type: "模型微调", model: "" });
-  };
-
-  const handleCreateService = () => {
-    const id = Math.max(...inferenceServices.map(s => s.id)) + 1;
-    const service = {
-      id,
-      name: newService.name || `service-${id}`,
-      status: newService.status,
-      requests: newService.requests,
-      latency: newService.latency,
-      uptime: newService.uptime,
-      endpoint: newService.endpoint || "http://infer.example.com/" + (newService.name || `service-${id}`),
-    };
-    setInferenceServices([...inferenceServices, service]);
-    setIsCreateServiceOpen(false);
-    setNewService({ name: "", status: "运行中", requests: 0, latency: "0ms", uptime: "0天", endpoint: "" });
+  const handleCreateTask = async () => {
+    try {
+      const res = await fetch('/api/training-task', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: newTask.name,
+          type: newTask.type,
+          modelName: newTask.model,
+          userId: user?.id
+        })
+      });
+      const result = await res.json();
+      if (result.code === 200) {
+        setIsCreateTaskOpen(false);
+        setNewTask({ name: "", type: "模型微调", model: "" });
+        fetchTrainingJobs();
+        fetchTaskStats();
+      }
+    } catch (error) {
+      console.error("Create task failed", error);
+    }
   };
 
   // Loading state for toggle actions
   const [loadingItems, setLoadingItems] = useState<Set<string>>(new Set());
 
-  const handleToggleJobStatus = (id: number, currentStatus: string) => {
+  const handleToggleJobStatus = async (id: number, currentStatus: string) => {
     const key = `job-${id}`;
     setLoadingItems(prev => new Set(prev).add(key));
-
-    // Simulate API call
-    setTimeout(() => {
-      setTrainingJobs(jobs => jobs.map(job => {
-        if (job.id === id) {
-          return { ...job, status: currentStatus === "运行中" ? "已停止" : "运行中" };
-        }
-        return job;
-      }));
+    try {
+      const res = await fetch(`/api/training-task/toggle/${id}`, { method: 'POST' });
+      const result = await res.json();
+      if (result.code === 200) {
+        fetchTrainingJobs();
+        fetchTaskStats();
+      }
+    } catch (error) {
+      console.error("Toggle job status failed", error);
+    } finally {
       setLoadingItems(prev => {
         const next = new Set(prev);
         next.delete(key);
         return next;
       });
-    }, 1000); // 1 second delay
-  };
-
-  const handleToggleServiceStatus = (id: number, currentStatus: string) => {
-    const key = `service-${id}`;
-    setLoadingItems(prev => new Set(prev).add(key));
-
-    // Simulate API call
-    setTimeout(() => {
-      setInferenceServices(services => services.map(service => {
-        if (service.id === id) {
-          return { ...service, status: currentStatus === "运行中" ? "已停止" : "运行中" };
-        }
-        return service;
-      }));
-      setLoadingItems(prev => {
-        const next = new Set(prev);
-        next.delete(key);
-        return next;
-      });
-    }, 1000); // 1 second delay
+    }
   };
 
   const handleDownloadReport = () => {
@@ -243,10 +248,6 @@ export default function BusinessManagementModule() {
     link.click();
     document.body.removeChild(link);
   };
-
-  // 模拟用户信息
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
 
   const handleLogout = () => {
     logout();
@@ -416,8 +417,8 @@ export default function BusinessManagementModule() {
               <div className="business-stat-card">
                 <div className="business-stat-header">
                   <div>
-                    <p className="text-sm font-medium text-gray-500 dark:text-gray-400">活跃训练任务</p>
-                    <h3 className="business-stat-value">8</h3>
+                    <p className="text-sm font-medium text-gray-500 dark:text-gray-400">进行中任务</p>
+                    <h3 className="business-stat-value">{taskStats.running}</h3>
                   </div>
                   <div className="business-stat-icon-wrapper bg-blue-100 dark:bg-blue-900">
                     <GitBranch className="h-6 w-6 text-blue-600 dark:text-blue-400" />
@@ -434,8 +435,8 @@ export default function BusinessManagementModule() {
               <div className="business-stat-card">
                 <div className="business-stat-header">
                   <div>
-                    <p className="text-sm font-medium text-gray-500 dark:text-gray-400">推理服务</p>
-                    <h3 className="business-stat-value">15</h3>
+                    <p className="text-sm font-medium text-gray-500 dark:text-gray-400">停止中任务</p>
+                    <h3 className="business-stat-value">{taskStats.stopped}</h3>
                   </div>
                   <div className="business-stat-icon-wrapper bg-green-100 dark:bg-green-900">
                     <Network className="h-6 w-6 text-green-600 dark:text-green-400" />
@@ -453,7 +454,7 @@ export default function BusinessManagementModule() {
                 <div className="business-stat-header">
                   <div>
                     <p className="text-sm font-medium text-gray-500 dark:text-gray-400">已完成任务</p>
-                    <h3 className="business-stat-value">127</h3>
+                    <h3 className="business-stat-value">{taskStats.completed}</h3>
                   </div>
                   <div className="business-stat-icon-wrapper bg-purple-100 dark:bg-purple-900">
                     <CheckCircle className="h-6 w-6 text-purple-600 dark:text-purple-400" />
@@ -470,8 +471,8 @@ export default function BusinessManagementModule() {
               <div className="business-stat-card">
                 <div className="business-stat-header">
                   <div>
-                    <p className="text-sm font-medium text-gray-500 dark:text-gray-400">模型总数</p>
-                    <h3 className="business-stat-value">42</h3>
+                    <p className="text-sm font-medium text-gray-500 dark:text-gray-400">任务总数</p>
+                    <h3 className="business-stat-value">{taskStats.total}</h3>
                   </div>
                   <div className="business-stat-icon-wrapper bg-amber-100 dark:bg-amber-900">
                     <Layers className="h-6 w-6 text-amber-600 dark:text-amber-400" />
@@ -615,6 +616,9 @@ export default function BusinessManagementModule() {
                       <th scope="col" className="business-th">
                         模型
                       </th>
+                      <th scope="col" className="business-th">
+                        用户名
+                      </th>
                       <th scope="col" className="business-th text-right">
                         操作
                       </th>
@@ -655,7 +659,13 @@ export default function BusinessManagementModule() {
                         <td className="business-td">
                           <div className="flex items-center">
                             <Layers className="h-4 w-4 text-amber-500 mr-2" />
-                            <span className="text-sm text-gray-900 dark:text-white">{job.model}</span>
+                            <span className="text-sm text-gray-900 dark:text-white">{job.modelName}</span>
+                          </div>
+                        </td>
+                        <td className="business-td">
+                          <div className="flex items-center">
+                            <User className="h-4 w-4 text-blue-500 mr-2" />
+                            <span className="text-sm text-gray-900 dark:text-white">{job.userName || '-'}</span>
                           </div>
                         </td>
                         <td className="business-td text-right text-sm font-medium">
@@ -728,7 +738,7 @@ export default function BusinessManagementModule() {
               <div className="business-pagination-footer">
                 <div className="business-pagination-content">
                   <div className="business-pagination-text">
-                    显示 {Math.min((trainingCurrentPage - 1) * trainingItemsPerPage + 1, trainingJobs.length)} 到 {Math.min(trainingCurrentPage * trainingItemsPerPage, trainingJobs.length)} 条，共 {trainingJobs.length} 条
+                    显示 {trainingTotal > 0 ? (trainingCurrentPage - 1) * trainingItemsPerPage + 1 : 0} 到 {Math.min(trainingCurrentPage * trainingItemsPerPage, trainingTotal)} 条，共 {trainingTotal} 条
                   </div>
                   <div className="business-pagination-controls">
                     <button
@@ -758,8 +768,6 @@ export default function BusinessManagementModule() {
                 </div>
               </div>
             </div>
-
-            {/* 推理服务列表 */}
 
           </div>
 
@@ -795,41 +803,6 @@ export default function BusinessManagementModule() {
                 <div className="p-6 border-t border-gray-200 dark:border-gray-700 flex justify-end space-x-3">
                   <button onClick={() => setIsCreateTaskOpen(false)} className="px-4 py-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg">取消</button>
                   <button onClick={handleCreateTask} className="px-4 py-2 bg-blue-600 text-white hover:bg-blue-700 rounded-lg">确认创建</button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* 创建服务弹窗 */}
-          {isCreateServiceOpen && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-sm">
-              <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-md overflow-hidden">
-                <div className="flex justify-between items-center p-6 border-b border-gray-200 dark:border-gray-700">
-                  <h3 className="text-lg font-semibold text-gray-900 dark:text-white">创建推理服务</h3>
-                  <button onClick={() => setIsCreateServiceOpen(false)} className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
-                    <X className="h-5 w-5" />
-                  </button>
-                </div>
-                <div className="p-6 space-y-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">服务名称</label>
-                    <input type="text" value={newService.name} onChange={e => setNewService({ ...newService, name: e.target.value })} className="w-full px-3 py-2 border rounded-lg focus:outline-none" />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">状态</label>
-                    <select value={newService.status} onChange={e => setNewService({ ...newService, status: e.target.value })} className="w-full px-3 py-2 border rounded-lg focus:outline-none">
-                      <option>运行中</option>
-                      <option>已停止</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">端点 URL</label>
-                    <input type="text" value={newService.endpoint} onChange={e => setNewService({ ...newService, endpoint: e.target.value })} className="w-full px-3 py-2 border rounded-lg focus:outline-none" placeholder="http://..." />
-                  </div>
-                </div>
-                <div className="p-6 border-t border-gray-200 dark:border-gray-700 flex justify-end space-x-3">
-                  <button onClick={() => setIsCreateServiceOpen(false)} className="px-4 py-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg">取消</button>
-                  <button onClick={handleCreateService} className="px-4 py-2 bg-blue-600 text-white hover:bg-blue-700 rounded-lg">确认创建</button>
                 </div>
               </div>
             </div>

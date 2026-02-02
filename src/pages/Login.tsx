@@ -51,6 +51,7 @@ export default function Login() {
                     const responseData = result.data || {};
 
                     const user: User = {
+                        id: responseData,
                         account: responseData.username || formData.account,
                         // If backend returns role use it, otherwise use the role selected in UI
                         role: (responseData.role === 'admin' || responseData.role === 'user') ? responseData.role : role
